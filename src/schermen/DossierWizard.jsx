@@ -538,7 +538,7 @@ export function DossierWizard({ initialDossier, onBack, onSave, huisstijl, user,
     setD((p) => {
       const bron = i === 0 ? p : p.extraPanden[i - 1];
       if (!bron) return p;
-      return { ...p, extraPanden: [...p.extraPanden, dupliceerPand(bron, maakLeegPand())] };
+      return { ...p, extraPanden: [...p.extraPanden, dupliceerPand(bron, maakLeegPand("", { neutraal: false }))] };
     });
     setActievePandIndex(nieuweIndex);
   };

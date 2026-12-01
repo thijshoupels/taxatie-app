@@ -54,9 +54,24 @@ describe("publiceren", () => {
     expect(wf).toMatch(/- run: npm test/);
     expect(wf).toMatch(/- run: npm run build/);
   });
-  it("unpdf is weg uit de pakketten (werd nergens gebruikt)", () => {
-    expect(JSON.parse(lees("package.json")).dependencies.unpdf).toBeUndefined();
-    expect(JSON.parse(lees("package-lock.json")).packages["node_modules/unpdf"]).toBeUndefined();
+  // november 2026: unpdf werd hier per vergissing verwijderd ("werd nergens gebruikt") — maar
+  // api/generate-pdf.js laadt het pas bij het opmeten van de inhoudstafel (dynamische import). Gevolg:
+  // PDF's zonder paginanummers in de inhoudstafel. Deze test bewaakt dat het pakket er blijft zolang
+  // de PDF-functie het gebruikt.
+  it("unpdf staat in de pakketten zolang de PDF-functie het gebruikt", () => {
+    const pdf = lees("api/generate-pdf.js");
+    expect(pdf).toContain('await import("unpdf")');
+    expect(JSON.parse(lees("package.json")).dependencies.unpdf).toBeDefined();
+    expect(JSON.parse(lees("package-lock.json")).packages["node_modules/unpdf"]).toBeDefined();
+  });
+  it("elk pakket dat de serverfuncties importeren, staat in package.json", () => {
+    const deps = { ...JSON.parse(lees("package.json")).dependencies, ...JSON.parse(lees("package.json")).devDependencies };
+    for (const f of fs.readdirSync(path.join(process.cwd(), "api")).filter((x) => x.endsWith(".js"))) {
+      const bron = lees(`api/${f}`);
+      const pakketten = [...bron.matchAll(/(?:import\s*\(\s*|from\s+|require\(\s*)["']([^"'./][^"']*)["']/g)].map((m) => m[1])
+        .filter((n) => !n.startsWith("node:")).map((n) => (n.startsWith("@") ? n.split("/").slice(0, 2).join("/") : n.split("/")[0]));
+      for (const pakket of pakketten) expect(`${f}: ${pakket} ${pakket in deps ? "aanwezig" : "ONTBREEKT"}`).toBe(`${f}: ${pakket} aanwezig`);
+    }
   });
 });
 
@@ -82,7 +97,7 @@ describe("SQL-pakket", () => {
 describe("één verslag", () => {
   const stap = lees("src/rapport/StepRapport.jsx");
   it("het voorbeeld op het tabblad Rapport is exact de HTML van de PDF, zonder scripts", () => {
-    expect(stap).toMatch(/const voorbeeldHtml = useMemo\(\(\) => \{\s*try \{\s*return buildPrintHtml\(d, calc, hs, \{ lettertypeCss \}\);/);
+    expect(stap).toMatch(/const voorbeeldHtml = useMemo\(\(\) => \{\s*try \{\s*return zonderPaginaMerkers\(buildPrintHtml\(d, calc, hs, \{ lettertypeCss \}\)\);/);
     expect(stap).toMatch(/<iframe ref=\{kaderRef\} title="Voorbeeld van het verslag" srcDoc=\{voorbeeldHtml\} sandbox="allow-same-origin"/);
     // geen tweede, aparte schermversie van het verslag meer
     expect(stap).not.toMatch(/ReportGrid|RoomBlock|contentPages/);

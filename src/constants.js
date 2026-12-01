@@ -688,9 +688,12 @@ function nieuwDossierBasis() {
   return { ...initialData, ...NIEUW_NEUTRAAL_DOSSIER, ...NIEUW_NEUTRAAL_PAND };
 }
 
-function maakLeegPand(naam = "") {
+// neutraal: true voor een écht nieuw pand (Panden → toevoegen); false om een bestaand pand aan te
+// vullen met ontbrekende velden (handleOpen) — dan gelden de vroegere standaardwaarden, zodat een
+// ouder pand niet plots "vetusteit nog niet bepaald" of lege keuzes krijgt.
+function maakLeegPand(naam = "", { neutraal = true } = {}) {
   const pand = {};
-  for (const [k, v] of Object.entries({ ...initialData, ...NIEUW_NEUTRAAL_PAND })) {
+  for (const [k, v] of Object.entries(neutraal ? { ...initialData, ...NIEUW_NEUTRAAL_PAND } : initialData)) {
     // diepe kopie: elk pand krijgt eigen lijsten (ruimtes, schijven, ...) en objecten
     if (!DOSSIERVELDEN.includes(k)) pand[k] = v !== null && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
   }

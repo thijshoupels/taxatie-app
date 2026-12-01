@@ -459,7 +459,7 @@ export default function AppRoot() {
         // meteen d.ruimtes.map(...) — en (2) het tabblad Waardering en de PDF rekenden met
         // verschillende waarden voor hetzelfde pand, omdat het ene pad een ontbrekend veld aanvult
         // met de standaardwaarde en het andere met de waarde van het HOOFDpand.
-        extraPanden: (dossier.extraPanden || []).map((pand) => normaliseerVastgoedtype({ ...maakLeegPand(), ...pand })),
+        extraPanden: (dossier.extraPanden || []).map((pand) => normaliseerVastgoedtype({ ...maakLeegPand("", { neutraal: false }), ...pand })),
       }));
       setView("wizard");
     }

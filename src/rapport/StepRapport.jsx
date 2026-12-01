@@ -13,7 +13,7 @@ import { kopAdres } from "../domein/locatie.js";
 import { supabase, haalSessieToken } from "../data/supabase.js";
 import { uploadFotoVoorPdf } from "../data/ai.js";
 import { laadRapportLettertypeCss } from "./lettertypes.js";
-import { buildPrintHtml } from "./bouwers.js";
+import { buildPrintHtml, zonderPaginaMerkers } from "./bouwers.js";
 // valideerDossier blijft (voorlopig) in App.jsx staan — een bewuste, in ES-modules onschuldige
 // circulaire import (valideerDossier is een gehesen function declaration).
 import { valideerDossier } from "../App.jsx";
@@ -44,7 +44,7 @@ export function StepRapport({ d, calc, huisstijl }) {
   }, []);
   const voorbeeldHtml = useMemo(() => {
     try {
-      return buildPrintHtml(d, calc, hs, { lettertypeCss });
+      return zonderPaginaMerkers(buildPrintHtml(d, calc, hs, { lettertypeCss }));
     } catch (e) {
       console.error("Voorbeeld van het verslag mislukt:", e);
       return "";

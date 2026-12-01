@@ -580,10 +580,8 @@ export function buildMultiPandReportData(d, calc, huisstijl) {
   // gebouw delen meestal hetzelfde adres. Anders (bv. woning + garage) blijft enkel het adres staan,
   // zoals voorheen.
   const lotModus = alleP.every(({ pd }) => pd.pandNaam);
-  const pandenData = alleP.map(({ pd, pcalc }) => {
-    const p = buildPandSections(pd, pcalc, huisstijl, { dossierbreedApart: true });
-    return { ...p, pd, pcalc, naam: lotModus ? `${pd.pandNaam} — ${p.adres}` : p.adres };
-  });
+  const opgebouwd = alleP.map(({ pd, pcalc }) => ({ pd, pcalc, ...buildPandSections(pd, pcalc, huisstijl, { dossierbreedApart: true }) }));
+  const pandenData = opgebouwd.map((p, i) => ({ ...p, naam: lotModus ? `${p.pd.pandNaam} — ${p.adres}` : pandTitelZonderLot(opgebouwd, i) }));
 
   // De dossierbrede parkeerplaatsen/garages zitten bij meerdere panden in GEEN enkel pand (ook niet
   // in het hoofdpand, zie berekenWaardering) — ze tellen enkel mee in het totaal hieronder, als
@@ -798,6 +796,30 @@ export function buildMultiPandReportData(d, calc, huisstijl) {
 // elke pagina past, in plaats van dat hier vooraf te moeten raden.
 // opties.lettertypeCss: @font-face-regels met het ingesloten lettertype (zie rapport/lettertypes.js)
 // — leeg = geen ingesloten letter, dan geldt de terugval in RAPPORT_LETTER (Open Sans op de server)
+// Titel van een pand in een verslag met meerdere panden (zonder lotnummers). Meestal volstaat het
+// adres. Delen twee panden hetzelfde adres (bv. een woning met een apart perceel bouwgrond op
+// hetzelfde huisnummer), dan kreeg elk hoofdstuk voordien exact dezelfde titel en was niet te zien
+// welk deel over welk pand ging. Dan komt de soort pand achter het adres ("(woning)",
+// "(bouwgrond)"), en is ook dat gelijk, daarbij de naam van het pand of "pand 2".
+export function pandTitelZonderLot(panden, i) {
+  const { adres, pd } = panden[i];
+  const zelfdeAdres = panden.filter((p) => p.adres === adres);
+  if (zelfdeAdres.length < 2) return adres;
+  const soort = (x) => String(x.pd.pandType || x.pd.vastgoedType || "").trim().replace(/^./, (c) => c.toLowerCase());
+  const eigen = soort(panden[i]) || `pand ${i + 1}`;
+  if (zelfdeAdres.filter((p) => soort(p) === soort(panden[i])).length < 2) return `${adres} (${eigen})`;
+  const naam = String(pd.pandNaam || "").trim();
+  return `${adres} (${eigen}, ${naam && naam !== adres ? naam : `pand ${i + 1}`})`;
+}
+
+// Het voorbeeld in de app heeft geen pagina's: de plaatshouders voor de paginanummers in de
+// inhoudstafel (TOCPAGE_i) en de onzichtbare merkers ([[TOCMARK:i]]) die de PDF-server gebruikt om
+// die nummers op te meten (api/generate-pdf.js), horen er niet in. Voordien stond er in het
+// voorbeeld letterlijk "TOCPAGE_3" in de inhoudstafel.
+export function zonderPaginaMerkers(html) {
+  return String(html || "").replace(/TOCPAGE_\d+/g, "").replace(/\[\[TOCMARK:\d+\]\]/g, "");
+}
+
 export function buildPrintHtml(d, calc, huisstijl, opties = {}) {
   // een dossier zonder extra panden (verreweg de meeste — en elk dossier van vóór deze
   // functionaliteit) doorloopt exact het bestaande, ongewijzigde pad; enkel zodra er via de

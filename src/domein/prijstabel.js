@@ -28,6 +28,8 @@ export function dupliceerPand(bron, leeg) {
   }
   kopie.pandNaam = "";
   kopie.lotVerdieping = "";
+  // "vetusteit nog niet bepaald" (nieuw dossier) volgt het bronpand
+  if ("vetusteitBepaald" in bron) kopie.vetusteitBepaald = bron.vetusteitBepaald;
   // een manueel overschreven venale waarde of prijsvork geldt voor dát lot alleen — meekopiëren
   // zou een ander lot (bv. het dakappartement) stil dezelfde waarde geven, ongeacht zijn eigen
   // oppervlaktes; het nieuwe lot rekent dus zelf

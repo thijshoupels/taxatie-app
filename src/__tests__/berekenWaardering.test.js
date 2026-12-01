@@ -844,8 +844,8 @@ describe("meerdere panden — het tabblad Waardering en de PDF moeten hetzelfde 
   // (rapport/bouwers.js) stellen elk hun eigen pand-object samen. Zolang een pand álle velden van
   // maakLeegPand() heeft, geven die paden per definitie hetzelfde resultaat. Een pand dat bewaard
   // werd vóór een veld bestond, miste die sleutel — en dan liepen ze uiteen, of liep de berekening
-  // zelfs volledig vast. App.jsx vult daarom bij het openen elk pand aan met maakLeegPand().
-  const normaliseer = (pand) => ({ ...maakLeegPand(), ...pand });
+  // zelfs volledig vast. App.jsx vult daarom bij het openen elk pand aan met maakLeegPand("", { neutraal: false }).
+  const normaliseer = (pand) => ({ ...maakLeegPand("", { neutraal: false }), ...pand });
   const hoofddossier = () => ({
     ...basisDossier({ venaleWaarde: "410000", ruimtes: [{ opp: "200", coeff: "1" }] }),
     id: "dossier-1", extraPanden: [], parkeerplaatsenGarages: [],
