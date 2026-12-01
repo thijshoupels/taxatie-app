@@ -15,6 +15,7 @@ import { berekenParkeerplaatsenTotaal } from "../domein/waardering.js";
 import { bouwPrijstabel } from "../domein/prijstabel.js";
 import { Section, Field, TextInput, Select, Checkbox, Slider, Row, inputStyle, QuickChips, GetalInput } from "../ui/velden.jsx";
 import { Geavanceerd } from "../ui/Weergave.jsx";
+import { GEMIDDELDE_HINTS, ouderdomVoorstel } from "../domein/vetusteit.js";
 
 // ---------- waardering ----------
 // Slider verhuisde naar src/ui/velden.jsx (opsplitsing stap 7).
@@ -127,6 +128,8 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
   // zie handleNew): de waardering krijgt dan een open punt tot de schatter een factor instelt of de
   // waarden bevestigt. Oudere dossiers hebben dit veld niet en blijven ongewijzigd.
   const vetNietBepaald = d.vetusteitBepaald === false;
+  const gemiddeldeMethode = (d.vetusteitMethode || "Optellen") === "Gemiddelde";
+  const voorstelOuderdom = ouderdomVoorstel(d.bouwjaar, d.referentiedatum);
   const zetVet = (k) => (e) => {
     set(k)(e);
     if (vetNietBepaald) set("vetusteitBepaald")(true);
@@ -146,15 +149,30 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
     <Field label="Berekeningsmethode" full hint="Zelf te kiezen, per dossier verschillend — Optellen is de klassieke Belgische/Vlaamse schattingspraktijk">
       <Select zonderOnbekend options={OPTS.vetusteitMethode} value={d.vetusteitMethode || "Optellen"} onChange={set("vetusteitMethode")} />
     </Field>
+    {/* bij "Gemiddelde" gelden de richtwaarden van domein/vetusteit.js, en stelt de app voor de
+        ouderdom een trede voor op basis van het bouwjaar; bij "Optellen" blijft alles zoals voorheen */}
     <div className="col-span-2 grid grid-cols-2 gap-5">
-      <Slider label="Ouderdom" value={d.vetOuderdom} onChange={zetVet("vetOuderdom")}
-        hint="KAVEX-richtwaarden: 5j 0% · 10j 2% · 15j 4% · 20j 6% · 30j 10% · 50j 15% · 75j 25% · 100j 40%" />
+      <div>
+        <Slider label="Ouderdom" value={d.vetOuderdom} onChange={zetVet("vetOuderdom")}
+          hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.ouderdom}` : "KAVEX-richtwaarden: 5j 0% · 10j 2% · 15j 4% · 20j 6% · 30j 10% · 50j 15% · 75j 25% · 100j 40%"} />
+        {gemiddeldeMethode && voorstelOuderdom && (
+          <div className="flex flex-wrap items-center gap-2 text-xs mt-1.5" style={{ color: INK_SOFT }}>
+            <span>Voorstel uit het bouwjaar: {voorstelOuderdom.jaren} jaar → {voorstelOuderdom.trede} = {voorstelOuderdom.pct}%</span>
+            {Number(d.vetOuderdom) !== voorstelOuderdom.pct && (
+              <button type="button" onClick={() => zetVet("vetOuderdom")(String(voorstelOuderdom.pct))}
+                className="px-2 py-0.5 rounded-md" style={{ border: `1px solid ${ACCENT}`, color: ACCENT, background: ACCENT_SOFT, fontWeight: 500 }}>
+                Overnemen
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       <Slider label="Frequentie van onderhoud" value={d.vetFrequentie} onChange={zetVet("vetFrequentie")}
-        hint="KAVEX-richtwaarden: nieuwe staat 0% · zeer goed 4% · goed 8% · onregelmatig 14% · slecht 20%" />
+        hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.frequentie}` : "KAVEX-richtwaarden: nieuwe staat 0% · zeer goed 4% · goed 8% · onregelmatig 14% · slecht 20%"} />
       <Slider label="Gebruik" value={d.vetGebruik} onChange={zetVet("vetGebruik")}
-        hint="KAVEX-richtwaarden: weinig 0% · normaal 2% · druk 4% · intensief 8%" />
+        hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.gebruik}` : "KAVEX-richtwaarden: weinig 0% · normaal 2% · druk 4% · intensief 8%"} />
       <Slider label="Kwaliteit van onderhoud" value={d.vetKwaliteit} onChange={zetVet("vetKwaliteit")}
-        hint="KAVEX-richtwaarden: perfect 10% · normaal 20% · middelmatig 30% · nihil 40%" />
+        hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.kwaliteit}` : "KAVEX-richtwaarden: perfect 10% · normaal 20% · middelmatig 30% · nihil 40%"} />
     </div>
     <div className="col-span-2 text-sm mt-1" style={{ color: STAMP }}>
       {calc.vetusteitMethode === "Gemiddelde"
