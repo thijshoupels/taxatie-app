@@ -11,12 +11,16 @@
 //     vanzelf ingevuld (zie domein/omgevingVoorstellen.js);
 //   - een resultaat dat bij een ander perceel hoort (CaPaKey achteraf gewijzigd) wordt niet
 //     gebruikt: geen voorstellen en niet in het verslag, enkel de vraag om opnieuw uit te voeren;
-//   - de recentste luchtfoto kan mee in het verslag (vinkje bij de luchtfoto's).
+//   - de recentste luchtfoto kan mee in het verslag (vinkje bij de luchtfoto's);
+//   - per check een kaart (luchtfoto + percelen + themalaag + perceelgrens, zie kaarten.js), in de
+//     check zelf en in een galerij; per kaart een vinkje "Kaart in rapport" — standaard aan bij een
+//     aandachtspunt, zodra de kaart geladen is.
 import React, { useEffect, useRef, useState } from "react";
 import { MapPin, ExternalLink, Loader2, Check, RefreshCw } from "lucide-react";
 import { runOmgevingscheck, normCapakey, CHECKS, RUBRIEKEN, STATUS, datumNL, luchtfotoUrl, veiligeUrl } from "./omgevingscheck.js";
 import { checkHoortBijPerceel, voorstellenUitCheck, voorstelToegepast, wijzigingenVoor } from "../domein/omgevingVoorstellen.js";
 import { heeftAdres, adresRegel } from "../domein/locatie.js";
+import { kaartenVoor, kaartVoorCheck, kaartInRapport } from "./kaarten.js";
 import { INK, INK_SOFT, ACCENT, ACCENT_CONTRAST, LINE, SANS } from "../constants.js";
 import { inputStyle } from "../ui/velden.jsx";
 
@@ -40,7 +44,68 @@ const Teken = ({ s, vaag }) => (
     title={STATUS_INFO[s]?.label}>{s ? STATUS_INFO[s].teken : "…"}</span>
 );
 
-function CheckKaart({ c, open, onToggle, onRapport }) {
+// Eén themakaart: gestapelde WMS-afbeeldingen + de perceelgrens. Een themalaag die niet laadt
+// (dienst tijdelijk weg, laag hernoemd) verdwijnt; de kaart telt als "geladen" zodra minstens één
+// themalaag binnen is — pas dan kan ze in het verslag.
+export function ThemaKaartBeeld({ kaart, onGeladen, klein }) {
+  const [mislukt, setMislukt] = useState({});
+  const [binnen, setBinnen] = useState({});
+  const alleMislukt = kaart.lagen.every((l) => mislukt[l.url]);
+  return (
+    <div className="oc-tk" data-klein={klein ? "ja" : undefined}>
+      {kaart.ondergrond && <img className="oc-tk-onder" src={kaart.ondergrond} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+      <img className="oc-tk-laag" src={kaart.percelen} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+      {kaart.lagen.map((l) => !mislukt[l.url] && (
+        <img key={l.url} className="oc-tk-laag oc-tk-thema" src={l.url} alt="" loading="lazy"
+          onError={() => setMislukt((m) => ({ ...m, [l.url]: true }))}
+          onLoad={() => { setBinnen((b) => ({ ...b, [l.url]: true })); if (onGeladen) onGeladen(kaart.key); }} />
+      ))}
+      {kaart.contour && (
+        <svg viewBox={`0 0 ${kaart.breedte} ${kaart.breedte}`} preserveAspectRatio="none" aria-hidden="true">
+          <path d={kaart.contour} fill="none" stroke="#F04438" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      {alleMislukt && <span className="oc-tk-melding">Kaartlaag niet beschikbaar</span>}
+      {!alleMislukt && !Object.keys(binnen).length && <span className="oc-tk-melding" aria-hidden="true">Kaart laden…</span>}
+    </div>
+  );
+}
+
+function Legenden({ kaart }) {
+  return (
+    <div className="oc-legenden">
+      {kaart.lagen.map((l) => (
+        <div key={l.url}>
+          <div className="text-xs" style={{ fontWeight: 600, color: INK }}>{l.titel}</div>
+          {l.legenden.map((u) => <img key={u} src={u} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function KaartBlok({ kaart, geladen, onGeladen, inRapport, onRapport, onVergroot }) {
+  return (
+    <div className="oc-kaartblok">
+      <button type="button" className="oc-tk-knop" onClick={onVergroot} title="Klik om te vergroten">
+        <ThemaKaartBeeld kaart={kaart} onGeladen={onGeladen} />
+      </button>
+      <div className="flex flex-col gap-1.5" style={{ minWidth: 0 }}>
+        <div style={{ color: INK }}>{kaart.lagen.map((l) => l.titel).join(" · ")}</div>
+        <div style={{ color: INK_SOFT }}>Rode lijn: perceelgrens. Ondergrond: recentste luchtfoto en kadastrale percelen.</div>
+        <details className="oc-legende-details"><summary style={{ color: ACCENT }}>Legende</summary><Legenden kaart={kaart} /></details>
+        {geladen ? (
+          <label className="oc-vink" style={{ padding: 0 }}>
+            <input type="checkbox" checked={!!inRapport} onChange={(e) => onRapport(e.target.checked)} />
+            <span>Kaart in rapport</span>
+          </label>
+        ) : <span style={{ color: INK_SOFT }}>Kaart in rapport: kan zodra de kaart geladen is.</span>}
+      </div>
+    </div>
+  );
+}
+
+function CheckKaart({ c, open, onToggle, onRapport, kaartProps }) {
   return (
     <div className="oc-kaart" data-s={c.status}>
       <div className="flex items-center">
@@ -64,6 +129,7 @@ function CheckKaart({ c, open, onToggle, onRapport }) {
           {c.rapportzin && (
             <div className="oc-rapportzin"><strong style={{ fontStyle: "normal" }}>Tekst in rapport: </strong>{c.rapportzin}</div>
           )}
+          {kaartProps && <KaartBlok {...kaartProps} />}
           {c.links?.length > 0 && (
             <div className="flex flex-wrap gap-x-4 gap-y-1 my-1.5">
               {c.links.filter((l) => veiligeUrl(l.url)).map((l) => (
@@ -124,6 +190,31 @@ function Lightbox({ lf, index, onIndex, onSluit }) {
   );
 }
 
+function KaartVergroting({ res, check, onSluit }) {
+  const kaart = kaartVoorCheck(res, check, { breedte: 1000 });
+  useEffect(() => {
+    const toets = (e) => { if (e.key === "Escape") onSluit(); };
+    window.addEventListener("keydown", toets);
+    return () => window.removeEventListener("keydown", toets);
+  }, [onSluit]);
+  if (!kaart) return null;
+  return (
+    <div className="oc-lightbox" onClick={onSluit} role="dialog" aria-label={`Kaart ${check.titel}`}>
+      <div className="oc-lightbox-kader oc-kaart-groot" onClick={(e) => e.stopPropagation()}>
+        <ThemaKaartBeeld kaart={kaart} />
+        <div className="oc-kaart-groot-info">
+          <div className="flex justify-between items-start gap-3">
+            <strong style={{ color: INK }}>{check.titel}</strong>
+            <button type="button" className="oc-sluit" onClick={onSluit} aria-label="Sluiten">×</button>
+          </div>
+          <div className="text-xs mb-2" style={{ color: INK_SOFT }}>{check.samenvatting} · rode lijn: perceelgrens</div>
+          <Legenden kaart={kaart} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // wat er standaard in het zoekveld staat: de CaPaKey van het pand, anders het adres
 export function standaardInvoer(d) {
   return normCapakey(d && d.capakey) || (d && d.capakey ? String(d.capakey).trim() : "") || (heeftAdres(d) ? adresRegel(d).replace(/\s+/g, " ").trim() : "");
@@ -138,7 +229,13 @@ export function OmgevingscheckPaneel({ d, set }) {
   const [open, setOpen] = useState({});
   const [alleFotos, setAlleFotos] = useState(false);
   const [fotoIndex, setFotoIndex] = useState(null);
+  const [kaartGeladen, setKaartGeladen] = useState({});
+  const [vergroot, setVergroot] = useState(null);
   const ctl = useRef(null);
+  // de laatste versie van het resultaat: meerdere kaarten kunnen vlak na elkaar laden en elk hun
+  // standaardkeuze bewaren — zonder deze ref zou de ene de andere overschrijven
+  const resRef = useRef(res);
+  resRef.current = res;
 
   // CaPaKey of adres pas later ingevuld (of ander pand gekozen): het zoekveld volgt mee
   const standaard = standaardInvoer(d);
@@ -166,6 +263,7 @@ export function OmgevingscheckPaneel({ d, set }) {
         const vorige = Object.fromEntries(res.checks.map((c) => [c.key, c.inRapport]));
         nieuw.checks.forEach((c) => { if (c.status !== STATUS.ONBEKEND && vorige[c.key] === false) c.inRapport = false; });
         if (res.luchtfotoInRapport === false) nieuw.luchtfotoInRapport = false;
+        if (res.kaarten) nieuw.kaarten = res.kaarten;
       }
       nieuw.voorPand = d.pandId || null;
       const eerst = nieuw.checks.find((c) => c.status === STATUS.AANDACHT);
@@ -178,6 +276,20 @@ export function OmgevingscheckPaneel({ d, set }) {
     }
   }
 
+  const zetKaartInRapport = (key, aan) => {
+    const huidig = resRef.current;
+    if (!huidig) return;
+    const nieuw = { ...huidig, kaarten: { ...(huidig.kaarten || {}), [key]: { inRapport: aan } } };
+    resRef.current = nieuw;
+    set("omgevingscheck")(nieuw);
+  };
+  // eerste keer geladen: bij een aandachtspunt staat de kaart standaard in het verslag
+  const kaartIsGeladen = (key) => {
+    setKaartGeladen((g) => (g[key] ? g : { ...g, [key]: true }));
+    const huidig = resRef.current;
+    const c = huidig && huidig.checks && huidig.checks.find((x) => x.key === key);
+    if (c && c.status === STATUS.AANDACHT && !(huidig.kaarten && huidig.kaarten[key])) zetKaartInRapport(key, true);
+  };
   const zetInRapport = (key, aan) => set("omgevingscheck")({ ...res, checks: res.checks.map((c) => (c.key === key ? { ...c, inRapport: aan } : c)) });
   const neemOver = (lijst) => Object.entries(wijzigingenVoor(lijst)).forEach(([k, v]) => set(k)(v));
 
@@ -189,6 +301,15 @@ export function OmgevingscheckPaneel({ d, set }) {
   const lf = res && res.luchtfotos;
   const fotos = lf && lf.fotos ? (alleFotos ? lf.fotos : lf.fotos.slice(-6)) : [];
   const p = res && res.perceel;
+  const kaarten = hoort ? kaartenVoor(res) : [];
+  const kaartVan = (key) => kaarten.find((k) => k.key === key);
+  const kaartPropsVoor = (key) => {
+    const kaart = kaartVan(key);
+    return kaart ? {
+      kaart, geladen: !!kaartGeladen[key], onGeladen: kaartIsGeladen,
+      inRapport: kaartInRapport(res, key), onRapport: (aan) => zetKaartInRapport(key, aan), onVergroot: () => setVergroot(key),
+    } : null;
+  };
 
   return (
     <div className="mb-8 omgevingscheck">
@@ -306,11 +427,44 @@ export function OmgevingscheckPaneel({ d, set }) {
                 {lijst.map((c) => (
                   <CheckKaart key={c.key} c={c} open={!!open[c.key]}
                     onToggle={() => setOpen((o) => ({ ...o, [c.key]: !o[c.key] }))}
-                    onRapport={(aan) => zetInRapport(c.key, aan)} />
+                    onRapport={(aan) => zetInRapport(c.key, aan)} kaartProps={kaartPropsVoor(c.key)} />
                 ))}
               </section>
             );
           })}
+
+          {kaarten.length > 0 && (
+            <section className="mb-2">
+              <h4 className="oc-rubriek">Kaarten</h4>
+              <p className="text-xs mb-2" style={{ color: INK_SOFT }}>
+                Per check de themakaart rond het perceel (rode lijn). Klik om te vergroten en de legende te zien.
+              </p>
+              <div className="oc-kaart-grid">
+                {kaarten.map((k) => {
+                  const c = checks.find((x) => x.key === k.key);
+                  return (
+                    <figure key={k.key} className="oc-kaart-tegel">
+                      <button type="button" className="oc-tk-knop" onClick={() => setVergroot(k.key)} title={`${c.titel} — klik om te vergroten`}>
+                        <ThemaKaartBeeld kaart={k} onGeladen={kaartIsGeladen} klein />
+                      </button>
+                      <figcaption className="flex items-start gap-1.5 mt-1">
+                        <Teken s={c.status} />
+                        <span className="text-xs" style={{ color: INK, minWidth: 0 }}>
+                          <span className="block" style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{c.titel}</span>
+                          {kaartGeladen[k.key] && (
+                            <label className="oc-vink" style={{ padding: 0 }}>
+                              <input type="checkbox" checked={kaartInRapport(res, k.key)} onChange={(e) => zetKaartInRapport(k.key, e.target.checked)} />
+                              <span>In rapport</span>
+                            </label>
+                          )}
+                        </span>
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {fotos.length > 0 && (
             <section className="mb-2">
@@ -343,6 +497,9 @@ export function OmgevingscheckPaneel({ d, set }) {
         </>
       )}
 
+      {vergroot && res && checks.find((c) => c.key === vergroot) && (
+        <KaartVergroting res={res} check={checks.find((c) => c.key === vergroot)} onSluit={() => setVergroot(null)} />
+      )}
       {fotoIndex != null && lf && <Lightbox lf={lf} index={fotoIndex} onIndex={setFotoIndex} onSluit={() => setFotoIndex(null)} />}
     </div>
   );

@@ -397,3 +397,27 @@ th { position: relative; }
 .oc-lightbox-kader { position: relative; width: min(90vw, 85vh); background: #000; border-radius: 8px; overflow: hidden; }
 .oc-nav { background: rgba(255,255,255,.15); color: #fff; border-radius: 6px; padding: 4px 10px; font-size: 14px; }
 .oc-nav:disabled { opacity: .35; }
+/* themakaarten (omgevingscheck/kaarten.js): luchtfoto vaal, percelen, themalaag, perceelgrens */
+.oc-tk { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; border: 1px solid var(--line); background: #F4F3EF; }
+.oc-tk img, .oc-tk svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.oc-tk svg { pointer-events: none; }
+.oc-tk-onder { filter: grayscale(.55); opacity: .6; }
+.oc-tk-thema { opacity: .68; }
+.oc-tk-melding { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(16,24,40,.7); color: #fff; font-size: 11px; }
+.oc-tk-knop { display: block; width: 100%; padding: 0; cursor: zoom-in; background: none; border-radius: 6px; }
+.oc-kaartblok { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 12px; align-items: start; margin: 10px 0; }
+@media (max-width: 640px) { .oc-kaartblok { grid-template-columns: minmax(0, 1fr); } .oc-kaartblok .oc-tk-knop { max-width: 320px; } }
+.oc-legende-details > summary { cursor: pointer; list-style: none; font-weight: 500; }
+.oc-legende-details > summary::-webkit-details-marker { display: none; }
+.oc-legende-details > summary::before { content: "▸ "; }
+.oc-legende-details[open] > summary::before { content: "▾ "; }
+.oc-legenden { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 6px; }
+.oc-legenden img { position: static; display: block; max-width: 100%; height: auto; margin-top: 3px; background: #fff; border-radius: 3px; }
+.oc-kaart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 10px; }
+.oc-kaart-tegel { margin: 0; min-width: 0; }
+.oc-kaart-tegel .oc-teken { width: 18px; height: 18px; font-size: 10px; margin-top: 1px; }
+.oc-kaart-groot { width: min(94vw, 1100px); max-height: 92vh; display: grid; grid-template-columns: minmax(0, min(85vh, 640px)) minmax(220px, 1fr); background: var(--paper-raised); overflow: auto; }
+.oc-kaart-groot .oc-tk { border: none; border-radius: 0; }
+.oc-kaart-groot-info { padding: 14px 16px; min-width: 0; }
+.oc-sluit { font-size: 22px; line-height: 1; padding: 0 6px; color: var(--ink-soft); background: none; }
+@media (max-width: 760px) { .oc-kaart-groot { grid-template-columns: minmax(0, 1fr); } }

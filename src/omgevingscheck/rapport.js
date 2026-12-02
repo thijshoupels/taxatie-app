@@ -10,6 +10,7 @@
  */
 
 import { STATUS, datumNL, luchtfotoUrl } from "./omgevingscheck.js";
+import { kaartVoorCheck, kaartInRapport } from "./kaarten.js";
 
 export const STATUS_LABEL = {
   [STATUS.AANDACHT]: "Aandachtspunt",
@@ -138,5 +139,24 @@ export function omgevingVerslagHtml(res) {
       (lf.contour ? `<svg viewBox="0 0 ${lf.breedte} ${lf.breedte}" preserveAspectRatio="none" style="position:absolute;top:0;left:0;width:100%;height:100%;"><path d="${esc(lf.contour)}" fill="none" stroke="#E0362C" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>` : "") +
       `</div><div style="font-size:11px;color:#6B6F78;margin-top:4px;">Luchtfoto ${lf.jaar} (Digitaal Vlaanderen, winteropname) — rode lijn: perceelgrens volgens het kadaster.</div></div>`
     : "";
-  return inleiding + tabel + foto + `<p style="font-size:11px;line-height:1.5;color:#6B6F78;margin:0 0 16px 0;">${esc(VOORBEHOUD)}</p>`;
+  // aangevinkte themakaarten, twee per rij; de themalagen hebben alt="" zodat een laag die niet
+  // laadt onzichtbaar blijft in plaats van als gebroken afbeelding in het verslag te staan
+  const kaarten = (res.checks || [])
+    .filter((c) => c.inRapport !== false && c.status !== STATUS.ONBEKEND && kaartInRapport(res, c.key))
+    .map((c) => ({ c, k: kaartVoorCheck(res, c, { breedte: 640 }) }))
+    .filter((x) => x.k && geldigeContour(x.k.contour));
+  const img = (src, stijl) => `<img src="${esc(src)}" alt="" style="position:absolute;top:0;left:0;width:100%;height:100%;display:block;${stijl}" />`;
+  const kaartHtml = ({ c, k }) =>
+    `<td style="width:50%;vertical-align:top;padding:0 8px 12px 0;"><div style="page-break-inside:avoid;break-inside:avoid;">` +
+    `<div style="position:relative;width:100%;aspect-ratio:1 / 1;border:1px solid #DDD8CA;border-radius:4px;overflow:hidden;background:#F4F3EF;">` +
+    (k.ondergrond ? img(k.ondergrond, "filter:grayscale(.55);opacity:.6;") : "") + img(k.percelen, "") +
+    k.lagen.map((l) => img(l.url, "opacity:.68;")).join("") +
+    (k.contour ? `<svg viewBox="0 0 ${k.breedte} ${k.breedte}" preserveAspectRatio="none" style="position:absolute;top:0;left:0;width:100%;height:100%;"><path d="${esc(k.contour)}" fill="none" stroke="#E0362C" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>` : "") +
+    `</div><div style="font-size:11px;line-height:1.4;color:#4B5160;margin-top:4px;"><strong>${esc(c.titel)}</strong> — ${esc(k.lagen.map((l) => l.titel).join(", "))}. Rode lijn: perceelgrens.</div></div></td>`;
+  const rijen2 = [];
+  for (let i = 0; i < kaarten.length; i += 2) rijen2.push(kaarten.slice(i, i + 2));
+  const kaartenHtml = kaarten.length
+    ? `<table style="width:100%;border-collapse:collapse;margin:4px 0 6px 0;">${rijen2.map((r) => `<tr>${r.map(kaartHtml).join("")}${r.length < 2 ? '<td style="width:50%;"></td>' : ""}</tr>`).join("")}</table>`
+    : "";
+  return inleiding + tabel + kaartenHtml + foto + `<p style="font-size:11px;line-height:1.5;color:#6B6F78;margin:0 0 16px 0;">${esc(VOORBEHOUD)}</p>`;
 }

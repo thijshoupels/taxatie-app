@@ -16,6 +16,7 @@ import { runOmgevingscheck, normCapakey, veiligeUrl, STATUS } from "../omgevings
 import { omgevingVerslagHtml, luchtfotoVoorVerslag } from "../omgevingscheck/rapport.js";
 import { checkHoortBijPerceel, voorstellenUitCheck, voorstelToegepast, wijzigingenVoor, gewestplanOptie } from "../domein/omgevingVoorstellen.js";
 import { OmgevingscheckPaneel } from "../omgevingscheck/OmgevingscheckPaneel.jsx";
+import { themaLagen, kaartVoorCheck, kaartenVoor, kaartInRapport, getMapUrl } from "../omgevingscheck/kaarten.js";
 
 const KEY = "46026B0581/00C000";
 // een perceel van ongeveer 21 × 22 m in Tielrode
@@ -236,6 +237,59 @@ describe("het paneel op het tabblad Markt", () => {
   });
 });
 
+describe("kaarten per check", () => {
+  it("elke check met een kaartlaag krijgt een kaart; ontsluiting en checks zonder antwoord niet", async () => {
+    bootsBronnenNa({ kapot: ["ps:ps_ven"] });
+    const res = await runOmgevingscheck({ capakey: KEY });
+    const sleutels = kaartenVoor(res).map((k) => k.key);
+    expect(sleutels).toEqual(["overstroming", "bestemming", "rooilijn", "voorkoop", "erfgoed", "geluid", "mobiscore", "bodem"]);
+    expect(themaLagen({ key: "wegen" })).toEqual([]);
+    const k = kaartVoorCheck(res, res.checks.find((c) => c.key === "geluid"));
+    // ondergrond = recentste luchtfoto, percelen uit Adpf, en de bbox als breedte,lengte (WMS 1.3.0, EPSG:4326)
+    expect(k.ondergrond).toContain("LAYERS=OMWRGB24VL");
+    expect(k.percelen).toContain("geo.api.vlaanderen.be/Adpf/wms");
+    const bbox = /BBOX=([^&]+)/.exec(k.lagen[0].url)[1].split(",").map(Number);
+    expect(bbox[0]).toBeGreaterThan(50); expect(bbox[1]).toBeLessThan(5);
+    expect(bbox[0]).toBeLessThan(51.12); expect(bbox[2]).toBeGreaterThan(51.1202); // marge rond het perceel
+    expect(k.contour.startsWith("M ")).toBe(true);
+    expect(k.lagen[0].legenden[0]).toContain("REQUEST=GetLegendGraphic");
+  });
+
+  it("bestemming: naast het gewestplan ook de laag van een RUP of BPA dat er geldt", () => {
+    const lagen = themaLagen({ key: "bestemming", ruw: { geldend: [{ plantype: "Gemeentelijk RUP" }, { plantype: "Gewestplan" }] } });
+    expect(lagen.map((l) => l.lagen)).toEqual(["lu:lu_gwp_gv", "lu:lu_gemrup_gv"]);
+    expect(getMapUrl("https://x/ows", "a,b", [4, 51, 4.1, 51.1], 100)).toContain("STYLES=%2C");
+  });
+
+  it("enkel aangevinkte kaarten komen in het verslag", async () => {
+    bootsBronnenNa();
+    const res = await runOmgevingscheck({ capakey: KEY });
+    expect(omgevingVerslagHtml(res)).not.toContain("lu_gwp_gv");
+    const met = { ...res, kaarten: { bestemming: { inRapport: true }, geluid: { inRapport: false } } };
+    expect(kaartInRapport(met, "bestemming")).toBe(true);
+    const html = omgevingVerslagHtml(met);
+    expect(html).toContain("lu%3Alu_gwp_gv");
+    expect(html).not.toContain("hh_weg_lden");
+    // themalagen met alt="": een laag die niet laadt, is onzichtbaar in het verslag
+    expect(html).not.toMatch(/<img[^>]*lu%3Alu_gwp_gv[^>]*alt="[^"]+"/);
+    // de check zelf uitgevinkt: ook de kaart niet
+    const uit = { ...met, checks: met.checks.map((c) => (c.key === "bestemming" ? { ...c, inRapport: false } : c)) };
+    expect(omgevingVerslagHtml(uit)).not.toContain("lu_gwp_gv");
+  });
+
+  it("het paneel toont de kaarten in de checks en in een galerij; 'Kaart in rapport' pas na het laden", async () => {
+    bootsBronnenNa();
+    const res = await runOmgevingscheck({ capakey: KEY });
+    const d = { ...initialData, capakey: KEY, omgevingscheck: res };
+    const html = renderToStaticMarkup(React.createElement(OmgevingscheckPaneel, { d, set: () => () => {} }));
+    expect(html).toContain(">Kaarten<");
+    expect(html.match(/class="oc-tk"/g).length).toBeGreaterThanOrEqual(8);
+    expect(html).toContain("Rvvnr"); // de kaart van de voorkooprechten
+    // nog niets geladen: geen vinkje "In rapport" bij de kaarten (enkel bij de checks zelf, 10×)
+    expect(html.match(/In rapport</g).length).toBe(10);
+  });
+});
+
 describe("Content-Security-Policy", () => {
   it("laat de bronnen van de Omgevingscheck toe", () => {
     const csp = JSON.parse(fs.readFileSync(path.join(process.cwd(), "vercel.json"), "utf8"))
@@ -244,7 +298,10 @@ describe("Content-Security-Policy", () => {
     for (const host of ["https://geo.api.vlaanderen.be", "https://www.mercator.vlaanderen.be", "https://www.dov.vlaanderen.be", "https://waterinfo.vlaanderen.be"]) {
       expect(connect).toContain(host);
     }
-    // luchtfoto's komen van geo.api.vlaanderen.be
-    expect(csp.split(";").find((x) => x.trim().startsWith("img-src"))).toContain("https://geo.api.vlaanderen.be");
+    // luchtfoto's en kaarten
+    const img = csp.split(";").find((x) => x.trim().startsWith("img-src"));
+    for (const host of ["https://geo.api.vlaanderen.be", "https://www.mercator.vlaanderen.be", "https://www.dov.vlaanderen.be", "https://inspirepub.waterinfo.be"]) {
+      expect(img).toContain(host);
+    }
   });
 });
