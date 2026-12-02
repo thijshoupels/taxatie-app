@@ -30,12 +30,34 @@ export function leesJaar(tekst) {
 // Voorstel voor de ouderdom op basis van het bouwjaar: de leeftijd op de referentiedatum (of
 // vandaag), afgerond naar de trede eronder (bv. 66 jaar → "50 jaar" = 15 %). null als het bouwjaar
 // onbekend is of in de toekomst ligt.
+export function tredeVoorLeeftijd(jaren) {
+  const trede = [...VETUSTEIT_GEMIDDELDE.ouderdom].reverse().find(([vanaf]) => jaren >= vanaf);
+  return { jaren, pct: trede[1], trede: trede[2] };
+}
+
 export function ouderdomVoorstel(bouwjaar, referentiedatum, vandaag = new Date()) {
   const jaar = leesJaar(bouwjaar);
   if (!jaar) return null;
   const refJaar = leesJaar(referentiedatum) || vandaag.getFullYear();
   const jaren = refJaar - jaar;
   if (jaren < 0) return null;
-  const trede = [...VETUSTEIT_GEMIDDELDE.ouderdom].reverse().find(([vanaf]) => jaren >= vanaf);
-  return { jaren, pct: trede[1], trede: trede[2] };
+  return tredeVoorLeeftijd(jaren);
+}
+
+// Alle voorstellen voor de ouderdom: op basis van het bouwjaar en, als er een renovatiejaar is, ook
+// volgens de praktische regel van KAVEX: na een volledige en vakkundige renovatie telt de leeftijd
+// vanaf de renovatie, na een halve renovatie de gemiddelde leeftijd. Enkel voorstellen — de
+// schatter kiest zelf.
+export function ouderdomVoorstellen(bouwjaar, renovatiejaar, referentiedatum, vandaag = new Date()) {
+  const uit = [];
+  const basis = ouderdomVoorstel(bouwjaar, referentiedatum, vandaag);
+  if (!basis) return uit;
+  uit.push({ ...basis, soort: "bouwjaar", label: `Bouwjaar ${leesJaar(bouwjaar)}` });
+  const refJaar = leesJaar(referentiedatum) || vandaag.getFullYear();
+  const reno = leesJaar(renovatiejaar);
+  if (reno && reno >= leesJaar(bouwjaar) && reno <= refJaar) {
+    uit.push({ ...tredeVoorLeeftijd(refJaar - reno), soort: "volledig", label: `Volledig gerenoveerd in ${reno}` });
+    uit.push({ ...tredeVoorLeeftijd(Math.round((basis.jaren + refJaar - reno) / 2)), soort: "half", label: "Half gerenoveerd (gemiddelde leeftijd)" });
+  }
+  return uit;
 }

@@ -15,7 +15,12 @@ import { berekenParkeerplaatsenTotaal } from "../domein/waardering.js";
 import { bouwPrijstabel } from "../domein/prijstabel.js";
 import { Section, Field, TextInput, Select, Checkbox, Slider, Row, inputStyle, QuickChips, GetalInput } from "../ui/velden.jsx";
 import { Geavanceerd } from "../ui/Weergave.jsx";
-import { GEMIDDELDE_HINTS, ouderdomVoorstel } from "../domein/vetusteit.js";
+import { GEMIDDELDE_HINTS, ouderdomVoorstellen } from "../domein/vetusteit.js";
+import {
+  KAVEX_BRON, KAVEX_TYPERING, KAVEX_E40, KAVEX_RENOVATIE, KAVEX_DRIEFACTOREN, KAVEX_LEVENSDUUR, KAVEX_LEVENSDUUR_OPGELET,
+  KAVEX_DIVERSEN, typeringVoorKlasse, naarIndex,
+} from "../domein/kavex.js";
+import { Uitleg } from "../ui/Uitleg.jsx";
 
 // ---------- waardering ----------
 // Slider verhuisde naar src/ui/velden.jsx (opsplitsing stap 7).
@@ -129,7 +134,7 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
   // waarden bevestigt. Oudere dossiers hebben dit veld niet en blijven ongewijzigd.
   const vetNietBepaald = d.vetusteitBepaald === false;
   const gemiddeldeMethode = (d.vetusteitMethode || "Optellen") === "Gemiddelde";
-  const voorstelOuderdom = ouderdomVoorstel(d.bouwjaar, d.referentiedatum);
+  const voorstellenOuderdom = ouderdomVoorstellen(d.bouwjaar, d.renovatiejaar, d.referentiedatum);
   const zetVet = (k) => (e) => {
     set(k)(e);
     if (vetNietBepaald) set("vetusteitBepaald")(true);
@@ -155,17 +160,17 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
       <div>
         <Slider label="Ouderdom" value={d.vetOuderdom} onChange={zetVet("vetOuderdom")}
           hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.ouderdom}` : "KAVEX-richtwaarden: 5j 0% · 10j 2% · 15j 4% · 20j 6% · 30j 10% · 50j 15% · 75j 25% · 100j 40%"} />
-        {gemiddeldeMethode && voorstelOuderdom && (
-          <div className="flex flex-wrap items-center gap-2 text-xs mt-1.5" style={{ color: INK_SOFT }}>
-            <span>Voorstel uit het bouwjaar: {voorstelOuderdom.jaren} jaar → {voorstelOuderdom.trede} = {voorstelOuderdom.pct}%</span>
-            {Number(d.vetOuderdom) !== voorstelOuderdom.pct && (
-              <button type="button" onClick={() => zetVet("vetOuderdom")(String(voorstelOuderdom.pct))}
+        {gemiddeldeMethode && voorstellenOuderdom.map((v) => (
+          <div key={v.soort} className="flex flex-wrap items-center gap-2 text-xs mt-1.5" style={{ color: INK_SOFT }}>
+            <span>{v.soort === "bouwjaar" ? "Voorstel uit het bouwjaar" : v.label}: {v.jaren} jaar → {v.trede} = {v.pct}%</span>
+            {Number(d.vetOuderdom) !== v.pct && (
+              <button type="button" onClick={() => zetVet("vetOuderdom")(String(v.pct))}
                 className="px-2 py-0.5 rounded-md" style={{ border: `1px solid ${ACCENT}`, color: ACCENT, background: ACCENT_SOFT, fontWeight: 500 }}>
                 Overnemen
               </button>
             )}
           </div>
-        )}
+        ))}
       </div>
       <Slider label="Frequentie van onderhoud" value={d.vetFrequentie} onChange={zetVet("vetFrequentie")}
         hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.frequentie}` : "KAVEX-richtwaarden: nieuwe staat 0% · zeer goed 4% · goed 8% · onregelmatig 14% · slecht 20%"} />
@@ -173,6 +178,14 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
         hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.gebruik}` : "KAVEX-richtwaarden: weinig 0% · normaal 2% · druk 4% · intensief 8%"} />
       <Slider label="Kwaliteit van onderhoud" value={d.vetKwaliteit} onChange={zetVet("vetKwaliteit")}
         hint={gemiddeldeMethode ? `Richtwaarden gemiddelde methode: ${GEMIDDELDE_HINTS.kwaliteit}` : "KAVEX-richtwaarden: perfect 10% · normaal 20% · middelmatig 30% · nihil 40%"} />
+    </div>
+    {/* informatief: de praktische regel uit de KAVEX-basistabellen — stuurt de berekening niet */}
+    <div className="col-span-2 -mb-4">
+      <Uitleg toon="neutraal" titel="Praktische regel van KAVEX" kort={<>Ter info, volgens KAVEX: {KAVEX_DRIEFACTOREN.charAt(0).toLowerCase() + KAVEX_DRIEFACTOREN.slice(1)}</>}>
+        <p className="text-xs" style={{ color: INK }}>{KAVEX_RENOVATIE}</p>
+        <p className="text-xs mt-1.5" style={{ color: INK }}>De tabel geeft enkel de materiële sleet weer; de economische sleet (bv. een verouderde indeling of een gebouw dat enkel voor één doel geschikt is) moet nog afzonderlijk bepaald worden.</p>
+        <p className="text-xs mt-1.5" style={{ color: INK_SOFT }}>Bron: {KAVEX_BRON}. Informatief — de app rekent met de factoren die je zelf instelt.</p>
+      </Uitleg>
     </div>
     <div className="col-span-2 text-sm mt-1" style={{ color: STAMP }}>
       {calc.vetusteitMethode === "Gemiddelde"
@@ -183,12 +196,30 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
       const bouwjaarOnbekend = !String(d.bouwjaar || "").trim() || d.bouwjaar === "Onbekend";
       const verplicht = bouwjaarOnbekend && calc.totaalVetusiteit > 0 && !String(d.vetusteitMotivering || "").trim();
       return (
+        <>
         <Field label="Motivering van de vetusteit (komt in het verslag)" full
           hint={verplicht ? "Het bouwjaar is onbekend: verantwoord de vetusteit, bij voorkeur per bouwdeel (schil, technieken, afwerking)" : "Optioneel — bv. per bouwdeel: wat werd gerenoveerd en wat niet"}>
           <textarea value={d.vetusteitMotivering || ""} onChange={set("vetusteitMotivering")} rows={2}
             placeholder="Bv. schil en gelijkvloers gerenoveerd in 2021; technieken (gas-CV) en verdieping origineel"
             style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit", ...(verplicht ? { border: `1px solid ${DANGER}` } : {}) }} />
         </Field>
+          {/* informatief: hulp bij een motivering per bouwdeel */}
+          <div className="col-span-2 -mt-2">
+            <Uitleg toon="neutraal" titel="Levensduur van materialen (KAVEX)" kort="Hulp bij een motivering per bouwdeel: hoe lang materialen meegaan bij goed en regelmatig onderhoud.">
+              <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
+                <tbody>
+                  {KAVEX_LEVENSDUUR.map(([m, duur]) => (
+                    <tr key={m} style={{ borderBottom: `1px dotted ${LINE}` }}>
+                      <td className="py-1 pr-3 align-top" style={{ color: INK, whiteSpace: "nowrap" }}>{m}</td>
+                      <td className="py-1" style={{ color: INK_SOFT }}>{duur}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-xs mt-2" style={{ color: INK_SOFT }}>{KAVEX_LEVENSDUUR_OPGELET}</p>
+            </Uitleg>
+          </div>
+        </>
       );
     })()}
     {!isResidentieel && (
@@ -352,6 +383,35 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
               <AbexTabel rows={KLASSEN.filter((k) => k.type === "Appartementen" && typeof k.waardePerM2Nieuwbouw !== "number")} d={d} set={set} />
             </div>
           )}
+
+          {/* informatief: de typering van de klassen volgens KAVEX, als hulp bij de keuze */}
+          {(() => {
+            const huidig = typeringVoorKlasse(klasseObj1 && klasseObj1.key);
+            const nieuwbouw = (d.staat || []).includes("Nieuw");
+            const luxueus = /luxueus/i.test(String(d.klasse || ""));
+            return (
+              <div className="col-span-2 -mt-4">
+                <Uitleg toon="neutraal" titel="Typering van alle klassen (KAVEX)" kort={huidig
+                  ? <><strong>{huidig.titel}</strong> volgens KAVEX: {huidig.omschrijving.join("; ")}. {huidig.voorzien}</>
+                  : <>Welke klasse past? Bekijk de typering volgens KAVEX.</>}>
+                  {KAVEX_TYPERING.map((t) => (
+                    <div key={t.titel} className="text-xs mb-2.5" style={{ color: INK }}>
+                      <div style={{ fontWeight: 600 }}>{t.titel}</div>
+                      <ul className="list-disc pl-5" style={{ color: INK_SOFT }}>{t.omschrijving.map((r) => <li key={r}>{r}</li>)}</ul>
+                      <div style={{ color: INK_SOFT }}>{t.voorzien}</div>
+                    </div>
+                  ))}
+                  <p className="text-xs" style={{ color: INK }}><strong>Opgelet:</strong> {KAVEX_E40}</p>
+                  <p className="text-xs mt-1.5" style={{ color: INK_SOFT }}>Bron: {KAVEX_BRON}. Informatief — de klasse kies je zelf.</p>
+                </Uitleg>
+                {nieuwbouw && !luxueus && (
+                  <div className="text-xs -mt-4 mb-6 px-3 py-2 rounded-lg" style={{ background: ACCENT_SOFT, color: INK }}>
+                    Ter info: dit pand staat op "Nieuw". Volgens KAVEX vallen alle nieuwbouwwoningen en -appartementen met een E-peil onder E40 onder "luxueus".
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <Geavanceerd titel="tweede klasse (mengen van twee Abex-klassen)" actief={!!d.klasse2}>
           <div className="col-span-2 mb-8">
@@ -597,6 +657,30 @@ export function StepWaardering({ d, set, calc, parkeerplaatsenGarages, addParkee
                 <Plus size={13} /> Aanhorigheid toevoegen
               </button>
               {calc.aanhorighedenTotaal > 0 && <span className="font-mono text-sm" style={{ color: STAMP }}>Totaal {eur(calc.aanhorighedenTotaal)}</span>}
+            </div>
+            {/* informatief: KAVEX-richtprijzen voor bijgebouwen, veranda's, kelder en zolder */}
+            <div className="col-span-2">
+              <Uitleg toon="neutraal" titel="KAVEX-richtprijzen per m²" kort={<>Hulp bij de waarde van een bijgebouw, garage, veranda, kelder of zolder: richtprijzen van KAVEX per m² bruto vloeroppervlakte, omgerekend naar Abex-index {d.abexIndexHuidig}.</>}>
+                <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>
+                      <th className="text-left py-1 pr-3" style={{ color: INK_SOFT, fontWeight: 500 }}>Soort</th>
+                      <th className="text-right py-1 pr-3" style={{ color: INK_SOFT, fontWeight: 500 }}>Abex 954</th>
+                      <th className="text-right py-1" style={{ color: INK_SOFT, fontWeight: 500 }}>Abex {d.abexIndexHuidig}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {KAVEX_DIVERSEN.map(([soort, prijs]) => (
+                      <tr key={soort} style={{ borderTop: `1px dotted ${LINE}` }}>
+                        <td className="py-1 pr-3" style={{ color: INK }}>{soort}</td>
+                        <td className="py-1 pr-3 text-right font-mono" style={{ color: INK_SOFT }}>{eur(prijs)}/m²</td>
+                        <td className="py-1 text-right font-mono" style={{ color: INK }}>{eur(naarIndex(prijs, d.abexIndexHuidig))}/m²</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="text-xs mt-2" style={{ color: INK_SOFT }}>Nieuwbouwprijzen: trek de vetusteit er nog af en vul de actuele waarde in. Bruto vloeroppervlakte = buitenmuurse oppervlakte. Bron: {KAVEX_BRON}. Informatief — de app rekent enkel met de waarde die je zelf invult.</p>
+              </Uitleg>
             </div>
           </Section>
         );
