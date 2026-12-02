@@ -9,11 +9,16 @@ import { LineChart, ClipboardList } from "lucide-react";
 import { OPTS, KLASSEN, DANGER, INK_SOFT } from "../constants.js";
 import { GEVELS_PER_BOUWTYPE } from "../domein/controles.js";
 import { Field, inputStyle, TextInput, Select, Section } from "../ui/velden.jsx";
+import { OmgevingscheckPaneel } from "../omgevingscheck/OmgevingscheckPaneel.jsx";
 
 // ---------- step 5: markt & stedenbouw ----------
 export function StepMarkt({ d, set }) {
   return (
     <div>
+      {/* openbare gegevens per perceel, met voorstellen voor de stedenbouwkundige velden hieronder
+          (en de Mobiscore op het tabblad Ligging) — zie omgevingscheck/OmgevingscheckPaneel.jsx */}
+      <OmgevingscheckPaneel d={d} set={set} />
+
       <Section title="Markt & algemeen gebruik" icon={LineChart}>
         <Field label="Gebruik">
           <Select options={["Normaal", "Verhuurd", "Leegstaand"]} value={d.gebruik} onChange={set("gebruik")} />

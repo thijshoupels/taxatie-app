@@ -22,6 +22,8 @@ import {
 } from "./html.js";
 import { bouwPrijstabel } from "../domein/prijstabel.js";
 import { liggingRubrieken } from "../domein/ligging.js";
+import { omgevingVerslagHtml } from "../omgevingscheck/rapport.js";
+import { checkHoortBijPerceel } from "../domein/omgevingVoorstellen.js";
 
 // Bouwt enkel de pand-specifieke inhoud (secties 1..N + adres) op basis van één "eenpand-vormig"
 // dossierobject — d.i. een dossier zoals het er al sinds jaar en dag uitziet (alle pand-velden op
@@ -379,6 +381,9 @@ export function buildPandSections(d, calc, huisstijl, opts = {}) {
       ["Zonevreemd", d.zonevreemd],
     ]) +
     (d.zonevreemd === "Ja" ? wPara("Gevolgen van de zonevreemde ligging", d.zonevreemdToelichting) : "") +
+    // Omgevingscheck (zie omgevingscheck/OmgevingscheckPaneel.jsx): enkel de aangevinkte checks, en
+    // enkel als het resultaat bij dit pand en deze CaPaKey hoort
+    (checkHoortBijPerceel(d.omgevingscheck, d) ? metKop("Omgevingscheck — openbare databanken", omgevingVerslagHtml(d.omgevingscheck)) : "") +
     // asbest- en bodemattest (zie StepMarkt) — enkel wat ingevuld is
     metKop("Attesten", wTable([["Asbestattest", d.asbestattest], ["Bodemattest", d.bodemattest]])) +
     // lege rubriek = geen kop (een kop zonder inhoud oogt als een vergeten onderdeel)

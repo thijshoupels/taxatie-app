@@ -75,7 +75,7 @@
 
 <!-- ======================= VOORBLAD ======================= -->
 <section class="voorblad">
-  <div class="boven"><b>TAXATIE-APP</b><span>Interne handleiding · versie 3.4 · 27 november 2026</span></div>
+  <div class="boven"><b>TAXATIE-APP</b><span>Interne handleiding · versie 3.5 · 2 december 2026</span></div>
   <div class="midden">
     <div class="eyebrow">Handleiding voor schatters-experten</div>
     <div class="streep"></div>
@@ -84,7 +84,7 @@
   </div>
   <div class="onder">
     <div><b>Voor wie</b>Iedereen die met de app werkt, bij elk aangesloten kantoor</div>
-    <div><b>Versie</b>3.4 — vervangt versie 3.3 van 26 november 2026</div>
+    <div><b>Versie</b>3.5 — vervangt versie 3.4 van 27 november 2026</div>
     <div><b>Vragen</b>Thijs Houpels — thijs@huyzen.be</div>
   </div>
 </section>
@@ -131,6 +131,7 @@
     <ul>
       <li><strong>Sneller invullen:</strong> je eigen standaardwaarden voor elk nieuw dossier en een bewaarde handtekening (hoofdstuk 4), de AI leest ook de kadastrale legger en het EPC-attest, de zij- en achtergevel volgen de voorgevel, en de datum van het verslag vult zich in bij het afwerken.</li>
       <li><strong>Gebruiksvriendelijker (3.4):</strong> een startscherm voor elk nieuw dossier, voortgang per tabblad in de zijbalk, ⓘ-uitleg bij vakjargon, een eenvoudige weergave en geen stilzwijgende feiten meer in een nieuw dossier (hoofdstuk 4 en 7).</li>
+      <li><strong>Omgevingscheck (3.5):</strong> openbare gegevens per perceel (overstroming, bestemming, voorkooprecht, erfgoed, geluid, bodem, …) met voorstellen voor de velden, een tabel in het verslag en luchtfoto's per jaar (hoofdstuk 7, tabblad Markt).</li>
       <li><strong>SWOT als laatste:</strong> het tabblad SWOT-analyse staat vlak voor het Rapport en gaat pas open als de waarde vastligt (hoofdstuk 7).</li>
       <li><strong>Kwaliteitsscore per verslag:</strong> bovenaan elk dossier, met op het tabblad Rapport wat er nog ontbreekt (hoofdstuk 7).</li>
       <li><strong>Twee accounts?</strong> Wissel met één klik zonder af te melden (hoofdstuk 3).</li>
@@ -478,6 +479,14 @@
 
   <div class="stap"><div class="bol">8</div><div>
     <h3>Markt, stedenbouw &amp; juridisch</h3>
+    <p><strong>Omgevingscheck</strong> (bovenaan dit tabblad). De CaPaKey van het pand staat al klaar in het zoekveld (zonder CaPaKey: het adres). Klik <em>Check uitvoeren</em>: de app raadpleegt tien openbare bronnen van de Vlaamse overheid voor dit perceel — overstromingsgevoeligheid (P- en G-score), bestemming (gewestplan, RUP, BPA), rooilijn en onteigening, recht van voorkoop, onroerend erfgoed, geluid, ontsluiting, Mobiscore, bodem (OVAM) en natuurgebieden — en toont luchtfoto's per jaar met de perceelgrens in het rood.</p>
+    <ul>
+      <li><strong>Voorstellen voor de velden:</strong> watertoets P- en G-score, gewestplan, voorkooprecht, erfgoed en Mobiscore (tabblad Ligging) krijgen een voorstel met de knop <em>Overnemen</em> (of <em>Alle voorstellen overnemen</em>). Niets verandert vanzelf; staat een veld al goed, dan zie je <em>Ingevuld</em>. Bij erfgoed met enkel een inventarisvermelding doet de app geen voorstel: die keuze blijft bij jou.</li>
+      <li><strong>Per check</strong> zie je een kleur (<em>aandachtspunt</em>, <em>ter info</em>, <em>in orde</em>, <em>niet gecontroleerd</em>); klik om de details, de zin voor het verslag en links naar de officiële bron te zien. Met <em>In rapport</em> kies je welke checks in het verslag komen. Een bron die niet antwoordt, krijgt <em>niet gecontroleerd</em> en komt nooit in het verslag.</li>
+      <li><strong>In het verslag</strong> komt onder Stedenbouwkundige gegevens een tabel <em>Omgevingscheck — openbare databanken</em> met de datum van de opzoeking, de aangevinkte checks, het voorbehoud en (als het vinkje aan staat) de recentste luchtfoto.</li>
+      <li>Wijzig je achteraf de CaPaKey, dan vraagt de app om de check opnieuw uit te voeren; tot dan doet ze geen voorstellen en staat ze niet in het verslag. Bij meerdere panden heeft elk pand zijn eigen check.</li>
+      <li>De gegevens vervangen de vastgoedinlichtingen, het bodemattest en de andere verplichte attesten niet.</li>
+    </ul>
     <ul>
       <li><strong>Markt &amp; algemeen gebruik:</strong> <span class="veld">Gebruik</span> (bij <em>Verhuurd</em> verschijnt het tabblad Verhuring), aanbod te koop en te huur, verkoopbaarheid, uitzicht, onderhoud, inrichting.</li>
       <li><span class="veld">Klasse</span> en <span class="veld">Gevel</span> (enkel Residentieel): ze sturen de Abex-waarde per m². Spreken bouwtype en gevel elkaar tegen (bv. halfopen maar 4-gevel), dan verschijnt een melding met de knop <em>Gelijkzetten</em>. Kies bij een appartement een appartementsklasse; een woningklasse bij een appartement wordt gemeld.</li>
@@ -732,7 +741,7 @@
   <h1 class="hoofdstuk" style="margin-top:12mm"><span class="nr">12.</span>Contact en ondersteuning</h1>
   <p>Deze handleiding open je altijd via de knop <span class="knop licht">Handleiding</span> bovenaan in de app, of via de link op het aanmeldscherm.</p>
   <p>Loop je vast, klopt er iets niet in een verslag, of heb je een vraag die hier niet beantwoord wordt? Neem contact op met <strong>Thijs Houpels — thijs@huyzen.be</strong>. Voor de koppeling van je account aan een kantoor kan je ook bij de beheerder van je kantoor terecht.</p>
-  <p class="klein">Deze handleiding beschrijft de app op 27 november 2026 (versie 3.4). Schermen en knoppen kunnen wijzigen naarmate de app verder ontwikkeld wordt.</p>
+  <p class="klein">Deze handleiding beschrijft de app op 2 december 2026 (versie 3.5). Schermen en knoppen kunnen wijzigen naarmate de app verder ontwikkeld wordt.</p>
 </section>
 
 </body>
