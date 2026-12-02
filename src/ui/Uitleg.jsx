@@ -6,8 +6,7 @@
 // rest achter "Meer uitleg". Een professional ziet meteen de knop; een leek vindt de uitleg nog
 // steeds op dezelfde plaats.
 import React, { useState } from "react";
-import { Info } from "lucide-react";
-import { INK, INK_SOFT, ACCENT, ACCENT_SOFT, PAPER_RAISED, LINE } from "../constants.js";
+import { INK, ACCENT, ACCENT_SOFT, PAPER_RAISED, LINE } from "../constants.js";
 
 export function Uitleg({ kort, titel = "Meer uitleg", children, toon = "accent" }) {
   const accent = toon === "accent";
@@ -32,8 +31,8 @@ export function BegripKnop({ tekst, naam }) {
     <>
       <button type="button" className="begrip-knop" aria-expanded={open} aria-label={`Wat betekent ${naam || "dit"}?`} title={tekst}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((o) => !o); }}
-        style={{ color: open ? ACCENT : INK_SOFT }}>
-        <Info size={12} />
+        data-open={open ? "ja" : undefined}>
+        <span aria-hidden="true">i</span>
       </button>
       {open && (
         <span role="note" className="begrip-uitleg block text-xs mt-1 mb-1.5 px-2.5 py-1.5 rounded"
