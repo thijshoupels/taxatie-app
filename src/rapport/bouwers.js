@@ -383,7 +383,7 @@ export function buildPandSections(d, calc, huisstijl, opts = {}) {
     (d.zonevreemd === "Ja" ? wPara("Gevolgen van de zonevreemde ligging", d.zonevreemdToelichting) : "") +
     // Omgevingscheck (zie omgevingscheck/OmgevingscheckPaneel.jsx): enkel de aangevinkte checks, en
     // enkel als het resultaat bij dit pand en deze CaPaKey hoort
-    (checkHoortBijPerceel(d.omgevingscheck, d) ? metKop("Omgevingscheck — openbare databanken", omgevingVerslagHtml(d.omgevingscheck)) : "") +
+    (checkHoortBijPerceel(d.omgevingscheck, d) ? metKop("Omgevingscheck — openbare databanken", omgevingVerslagHtml(d.omgevingscheck, { kleur: hs.kleur })) : "") +
     // asbest- en bodemattest (zie StepMarkt) — enkel wat ingevuld is
     metKop("Attesten", wTable([["Asbestattest", d.asbestattest], ["Bodemattest", d.bodemattest]])) +
     // lege rubriek = geen kop (een kop zonder inhoud oogt als een vergeten onderdeel)

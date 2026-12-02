@@ -152,11 +152,20 @@ const buildFooterTemplate = (huisstijl) => `
 // setRequestInterception hieronder stilzwijgend afgebroken zodra dezelfde HTML hier op de server
 // wordt gerenderd — vandaar dat de kaart enkel in de gedownloade PDF ontbrak, nooit in de
 // voorvertoning.
-function magOphalen(url) {
+// Sinds de Omgevingscheck (december 2026) ook de openbare kaartdiensten van de themakaarten (zie
+// src/omgevingscheck/kaarten.js): Mercator (Departement Omgeving), OVAM en Waterinfo. Zonder die
+// drie bleven de themakaarten in de PDF leeg terwijl ze in de app en de voorvertoning wel kleur
+// hadden — exact hetzelfde verschijnsel als vroeger met de kadasterkaart. Het blijven vaste,
+// openbare kaartdiensten van de Vlaamse overheid; geen enkel ander adres komt erbij.
+export const PDF_TOEGELATEN = [
+  "https://maps.googleapis.com", "https://maps.gstatic.com", "https://geo.api.vlaanderen.be",
+  "https://www.mercator.vlaanderen.be", "https://www.dov.vlaanderen.be", "https://inspirepub.waterinfo.be",
+];
+export function magOphalen(url) {
   if (/^data:/i.test(url) || /^about:blank/i.test(url)) return true;
   let origin;
   try { origin = new URL(url).origin; } catch { return false; }
-  const toegelaten = ["https://maps.googleapis.com", "https://maps.gstatic.com", "https://geo.api.vlaanderen.be"];
+  const toegelaten = [...PDF_TOEGELATEN];
   try { toegelaten.push(new URL(process.env.VITE_SUPABASE_URL).origin); } catch { /* niet ingesteld */ }
   return toegelaten.includes(origin);
 }

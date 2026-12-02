@@ -16,7 +16,8 @@ import { runOmgevingscheck, normCapakey, veiligeUrl, STATUS } from "../omgevings
 import { omgevingVerslagHtml, luchtfotoVoorVerslag } from "../omgevingscheck/rapport.js";
 import { checkHoortBijPerceel, voorstellenUitCheck, voorstelToegepast, wijzigingenVoor, gewestplanOptie } from "../domein/omgevingVoorstellen.js";
 import { OmgevingscheckPaneel } from "../omgevingscheck/OmgevingscheckPaneel.jsx";
-import { themaLagen, kaartVoorCheck, kaartenVoor, kaartInRapport, getMapUrl } from "../omgevingscheck/kaarten.js";
+import { themaLagen, kaartVoorCheck, kaartenVoor, kaartInRapport, getMapUrl, schaalbalk } from "../omgevingscheck/kaarten.js";
+import { ThemaKaartBeeld } from "../omgevingscheck/OmgevingscheckPaneel.jsx";
 
 const KEY = "46026B0581/00C000";
 // een perceel van ongeveer 21 × 22 m in Tielrode
@@ -214,9 +215,16 @@ describe("het paneel op het tabblad Markt", () => {
     expect(html).toContain("Voorstellen voor de velden");
     expect(html).toContain("Overnemen");
     expect(html).toContain("Ingevuld"); // P-score staat al op B
-    expect(html).toContain("Mobiscore (tabblad Ligging)");
-    expect(html).toContain("Recentste luchtfoto (2024) in het rapport");
-    expect(html).toContain(`value="${KEY}"`);
+    expect(html).toContain("tabblad Ligging");
+    // kopkaart met de telling per status, en de tabbladen met hun aantallen
+    expect(html).toContain("oc-capakey");
+    expect(html).toMatch(/oc-teller-getal">1<\/span><span class="oc-teller-label">Aandachtspunten/);
+    expect(html).toMatch(/Resultaten<span class="oc-tab-n">10</);
+    expect(html).toMatch(/Kaarten<span class="oc-tab-n">9</); // alle checks behalve ontsluiting
+    expect(html).toMatch(/Luchtfoto&#x27;s<span class="oc-tab-n">3</);
+    // met een resultaat staat het zoekveld weg achter "Ander perceel"
+    expect(html).not.toContain(`value="${KEY}"`);
+    expect(html).toContain(">Ander perceel<");
   });
 
   it("een resultaat van een ander perceel: geen voorstellen, wel de vraag om opnieuw uit te voeren", async () => {
@@ -277,16 +285,74 @@ describe("kaarten per check", () => {
     expect(omgevingVerslagHtml(uit)).not.toContain("lu_gwp_gv");
   });
 
-  it("het paneel toont de kaarten in de checks en in een galerij; 'Kaart in rapport' pas na het laden", async () => {
+  it("een kaart in de app: lagen, perceelgrens, schaalbalk en noordpijl", async () => {
     bootsBronnenNa();
     const res = await runOmgevingscheck({ capakey: KEY });
-    const d = { ...initialData, capakey: KEY, omgevingscheck: res };
-    const html = renderToStaticMarkup(React.createElement(OmgevingscheckPaneel, { d, set: () => () => {} }));
-    expect(html).toContain(">Kaarten<");
-    expect(html.match(/class="oc-tk"/g).length).toBeGreaterThanOrEqual(8);
-    expect(html).toContain("Rvvnr"); // de kaart van de voorkooprechten
-    // nog niets geladen: geen vinkje "In rapport" bij de kaarten (enkel bij de checks zelf, 10×)
-    expect(html.match(/In rapport</g).length).toBe(10);
+    const k = kaartVoorCheck(res, res.checks.find((c) => c.key === "voorkoop"));
+    const html = renderToStaticMarkup(React.createElement(ThemaKaartBeeld, { kaart: k }));
+    expect(html).toContain("rvvthemabestand/wms");
+    expect(html).toContain("LAYERS=RVVThema");
+    expect(html).toContain("LAYERS=GrAdpf"); // enkel perceelsgrenzen, geen gele vlakken
+    expect(html).toContain("OMWRGB24VL");
+    expect(html).toContain('class="oc-noord"');
+    expect(html).toMatch(/Schaal: \d+ m/);
+    expect(html).toContain("Kaart laden…");
+    // schaalbalk: rond getal, ongeveer een vierde van de breedte (perceel ± 21 m + 2 × 60 m marge)
+    const sb = schaalbalk(k.kader);
+    expect([20, 25, 50]).toContain(sb.meter);
+    expect(sb.pct).toBeGreaterThan(10); expect(sb.pct).toBeLessThan(31);
+  });
+
+  it("in het verslag enkel de kaartlagen die in de app laadden", async () => {
+    bootsBronnenNa();
+    const res = await runOmgevingscheck({ capakey: KEY });
+    const k = kaartVoorCheck(res, res.checks.find((c) => c.key === "overstroming"));
+    const pluviaal = k.lagen[0].id;
+    const met = { ...res, kaarten: { overstroming: { inRapport: true, lagen: [pluviaal] } } };
+    const html = omgevingVerslagHtml(met, { kleur: "#123456" });
+    expect(html).toContain("pluviaal");
+    expect(html).not.toContain("fluviaal");
+    expect(html).toContain("Figuur 1");
+    expect(html).toContain("Figuur 2</strong> · Luchtfoto 2024");
+    expect(html).toContain("#123456"); // kleur van de huisstijl
+    // geen enkele laag geladen: geen figuur
+    const geen = { ...res, luchtfotoInRapport: false, kaarten: { overstroming: { inRapport: true, lagen: [] } } };
+    expect(omgevingVerslagHtml(geen)).not.toContain("Figuur");
+    // samenvatting en tabel per rubriek met statuslabel
+    expect(html).toContain("Aandachtspunten:</strong> recht van voorkoop.");
+    expect(html).toContain(">Ruimtelijke ordening<");
+    expect(html).toContain(">Aandachtspunt</span>");
+    expect(html).toContain("Voorbehoud.");
+  });
+});
+
+describe("kaarten in de PDF en per deeldomein", () => {
+  it("de PDF-functie mag elke kaartdienst van de themakaarten ophalen", async () => {
+    // zonder dit bleven de themakaarten in de PDF leeg (enkel gele percelen), terwijl ze in de app kleur hadden
+    const api = fs.readFileSync(path.join(process.cwd(), "api/generate-pdf.js"), "utf8");
+    const lijst = /PDF_TOEGELATEN = \[([\s\S]*?)\]/.exec(api)[1];
+    bootsBronnenNa();
+    const res = await runOmgevingscheck({ capakey: KEY });
+    const urls = kaartenVoor(res).flatMap((k) => [k.ondergrond, k.percelen, ...k.lagen.map((l) => l.url)]).filter(Boolean);
+    const hosts = [...new Set(urls.map((u) => new URL(u).origin))];
+    expect(hosts.length).toBe(4); // geo.api, Mercator, Waterinfo, OVAM
+    for (const h of hosts) expect(lijst).toContain(`"${h}"`);
+  });
+
+  it("in het verslag staan de kaarten onder hun deeldomein, de luchtfoto bij Ligging", async () => {
+    bootsBronnenNa();
+    const res = await runOmgevingscheck({ capakey: KEY });
+    const ids = (key) => kaartVoorCheck(res, res.checks.find((c) => c.key === key)).lagen.map((l) => l.id);
+    const met = { ...res, kaarten: { bestemming: { inRapport: true, lagen: ids("bestemming") }, geluid: { inRapport: true, lagen: ids("geluid") } } };
+    const html = omgevingVerslagHtml(met);
+    const pos = (t) => html.indexOf(t);
+    expect(pos(">Ruimtelijke ordening<")).toBeLessThan(pos("Figuur 1</strong> · Bestemming"));
+    expect(pos("Figuur 1</strong> · Bestemming")).toBeLessThan(pos(">Ligging<"));
+    expect(pos(">Ligging<")).toBeLessThan(pos("Figuur 2</strong> · Geluidsbelasting"));
+    expect(pos("Figuur 2</strong> · Geluidsbelasting")).toBeLessThan(pos("Figuur 3</strong> · Luchtfoto 2024"));
+    expect(pos("Figuur 3</strong> · Luchtfoto 2024")).toBeLessThan(pos(">Bodem en natuur<"));
+    // kolomkoppen één keer
+    expect(html.match(/>Bevinding</g).length).toBe(1);
   });
 });
 

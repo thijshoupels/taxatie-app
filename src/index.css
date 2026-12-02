@@ -343,81 +343,166 @@ th { position: relative; }
 
 /* ---------------------------------------------------------------------------
    Omgevingscheck (december 2026) — paneel bovenaan "Markt, stedenbouw & juridisch"
-   (zie omgevingscheck/OmgevingscheckPaneel.jsx). Kleuren via de thematokens, dus ook leesbaar
-   in de donkere weergave: aandacht = --waarschuwing, ter info = accent, in orde = --ok.
+   (zie omgevingscheck/OmgevingscheckPaneel.jsx). Kopkaart, voorstellentabel, tabbladen en een
+   lijst per rubriek. Kleuren via de thematokens (licht en donker): aandacht = --waarschuwing,
+   ter info = accent, in orde = --ok, niet gecontroleerd = grijs.
    --------------------------------------------------------------------------- */
-.omgevingscheck { --oc-k: var(--ink-soft); --oc-bg: var(--line-soft); }
-.omgevingscheck [data-s="aandacht"] { --oc-k: var(--waarschuwing); --oc-bg: color-mix(in srgb, var(--waarschuwing) 13%, var(--paper-raised)); }
+.omgevingscheck { --oc-k: var(--ink-faint); --oc-bg: var(--line-soft); color: var(--ink); }
+.omgevingscheck [data-s="aandacht"] { --oc-k: var(--waarschuwing); --oc-bg: color-mix(in srgb, var(--waarschuwing) 12%, var(--paper-raised)); }
 .omgevingscheck [data-s="info"] { --oc-k: var(--accent); --oc-bg: var(--accent-soft); }
 .omgevingscheck [data-s="ok"] { --oc-k: var(--ok); --oc-bg: var(--ok-soft); }
+
+.oc-kaartvlak { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow-card); }
+.oc-intro { font-size: 13px; line-height: 1.55; color: var(--ink-soft); margin: 0 0 12px; max-width: 72ch; }
+.oc-klein { font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
+.oc-label { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-faint); }
+.oc-link { font-size: 12.5px; font-weight: 500; color: var(--accent); background: none; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.oc-knop { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-size: 13.5px; font-weight: 600; background: var(--accent); color: var(--accent-contrast); white-space: nowrap; }
+.oc-knop:disabled { opacity: .5; cursor: default; }
+.oc-knop-licht { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600; color: var(--accent); background: var(--paper-raised); border: 1px solid var(--accent-soft-line); white-space: nowrap; }
+.oc-knop-licht:hover:not(:disabled) { background: var(--accent-soft); }
+.oc-knop-licht:disabled { opacity: .4; cursor: default; }
+.oc-knop:focus-visible, .oc-knop-licht:focus-visible, .oc-link:focus-visible, .oc-tab:focus-visible, .oc-rij-knop:focus-visible, .oc-tk-knop:focus-visible, .oc-foto:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* zoekveld */
+.oc-zoek { display: flex; flex-wrap: wrap; gap: 8px; }
+.oc-zoek-veld { position: relative; flex: 1 1 260px; min-width: 0; }
+.oc-zoek-veld svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ink-faint); pointer-events: none; }
+.oc-melding { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: var(--oc-k); background: var(--oc-bg); border: 1px solid color-mix(in srgb, var(--oc-k) 35%, transparent); }
+.oc-voortgang { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; margin-top: 14px; font-size: 13px; }
+.oc-voortgang-item { display: flex; align-items: center; gap: 8px; }
+
+/* statusteken */
 .oc-teken {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1;
-  color: var(--oc-k); background: var(--oc-bg); border: 1px solid color-mix(in srgb, var(--oc-k) 45%, transparent);
+  width: 24px; height: 24px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1;
+  color: var(--oc-k); background: var(--oc-bg); border: 1px solid color-mix(in srgb, var(--oc-k) 40%, transparent);
 }
-.oc-chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; color: var(--oc-k); background: var(--oc-bg);
-  border: 1px solid color-mix(in srgb, var(--oc-k) 40%, transparent);
+.oc-teken[data-klein] { width: 18px; height: 18px; font-size: 10px; }
+
+/* kopkaart */
+.oc-kop-boven { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 20px; }
+.oc-capakey { font-size: 19px; font-weight: 600; letter-spacing: .01em; font-variant-numeric: tabular-nums; margin-top: 2px; color: var(--ink); }
+.oc-kop-meta { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+.oc-kop-acties { display: flex; align-items: center; gap: 14px; }
+.oc-tellers { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 16px; }
+.oc-teller { display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; border-radius: 8px; background: var(--oc-bg); border-left: 3px solid var(--oc-k); }
+.oc-teller-getal { font-size: 20px; font-weight: 700; line-height: 1; color: var(--oc-k); font-variant-numeric: tabular-nums; }
+.oc-teller-label { font-size: 12px; font-weight: 500; color: var(--ink); }
+.oc-kop-voet { font-size: 11.5px; color: var(--ink-faint); margin-top: 10px; }
+
+/* voorstellen */
+.oc-voorstellen { border-color: var(--accent-soft-line); }
+.oc-vak-kop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+.oc-vak-titel { font-size: 14px; font-weight: 600; color: var(--ink); }
+.oc-tabel { font-size: 13px; }
+.oc-tabel-kop, .oc-tabel-rij { display: grid; grid-template-columns: minmax(150px, 1.15fr) minmax(90px, .8fr) minmax(0, 2fr) 120px; gap: 4px 16px; align-items: center; }
+.oc-tabel-kop { padding: 0 0 6px; border-bottom: 1px solid var(--line); }
+.oc-tabel-kop span { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-faint); }
+.oc-tabel-rij { padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+.oc-tabel-rij:last-child { border-bottom: none; padding-bottom: 0; }
+.oc-veld { color: var(--ink-soft); }
+.oc-nu { color: var(--ink-soft); }
+.oc-nu em { font-style: normal; color: var(--ink-faint); }
+.oc-voorstel strong { color: var(--ink); font-weight: 600; }
+.oc-voorstel .oc-klein { display: block; }
+.oc-actie { display: flex; justify-content: flex-end; }
+.oc-ingevuld { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--ok); }
+.oc-voorstellen-klaar { display: flex; align-items: center; gap: 10px; padding: 11px 16px; font-size: 13px; }
+@media (max-width: 720px) {
+  .oc-tabel-kop { display: none; }
+  .oc-tabel-rij { grid-template-columns: minmax(0, 1fr) auto; }
+  .oc-veld { grid-column: 1 / -1; font-size: 12px; }
+  .oc-nu { display: none; }
 }
-.oc-blok, .oc-voorstellen { padding: 12px 14px; border-radius: 8px; background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink); }
-.oc-voorstellen { border-color: var(--accent-soft-line); background: var(--accent-soft); }
-.oc-melding { padding: 10px 12px; border-radius: 8px; color: var(--oc-k); background: var(--oc-bg); border: 1px solid color-mix(in srgb, var(--oc-k) 40%, transparent); }
-.oc-voorstel-tabel { display: grid; gap: 0; }
-.oc-voorstel-rij {
-  display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 2fr) auto; gap: 4px 14px; align-items: center;
-  padding: 7px 0; border-top: 1px solid var(--accent-soft-line);
-}
-.oc-voorstel-rij:first-child { border-top: none; }
-.oc-voorstel-actie { display: flex; align-items: center; justify-content: flex-end; gap: 10px; white-space: nowrap; }
-.oc-overnemen {
-  padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;
-  background: var(--accent); color: var(--accent-contrast);
-}
-.oc-overnemen:focus-visible, .oc-kaart-kop:focus-visible, .oc-foto:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 640px) {
-  .oc-voorstel-rij { grid-template-columns: minmax(0, 1fr) auto; }
-  .oc-voorstel-rij > :first-child { grid-column: 1 / -1; }
-}
-.oc-rubriek { margin: 10px 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .05em; }
-.oc-kaart { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--paper-raised); overflow: hidden; }
-.oc-kaart[data-s="aandacht"] { border-color: color-mix(in srgb, var(--waarschuwing) 45%, var(--line)); }
-.oc-kaart-kop { display: flex; align-items: center; gap: 10px; padding: 9px 12px; flex: 1; min-width: 0; text-align: left; background: none; }
-.oc-vink { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); white-space: nowrap; cursor: pointer; padding-right: 12px; }
-.oc-vink input { accent-color: var(--accent); }
-.oc-kaart-body { padding: 0 12px 12px 44px; line-height: 1.5; }
-.oc-lijst { margin: 0 0 8px; padding-left: 18px; list-style: disc; }
-.oc-rapportzin { margin: 8px 0; padding: 8px 10px; background: var(--paper); border-left: 3px solid var(--accent-soft-line); font-style: italic; }
-.oc-foto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.oc-foto { position: relative; display: block; padding: 0; cursor: zoom-in; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: var(--line-soft); }
-.oc-foto img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
-.oc-foto svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.oc-foto-jaar { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(16,24,40,.75); color: #fff; font-size: 12px; font-weight: 600; }
-.oc-lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16,24,40,.8); }
-.oc-lightbox-kader { position: relative; width: min(90vw, 85vh); background: #000; border-radius: 8px; overflow: hidden; }
-.oc-nav { background: rgba(255,255,255,.15); color: #fff; border-radius: 6px; padding: 4px 10px; font-size: 14px; }
-.oc-nav:disabled { opacity: .35; }
-/* themakaarten (omgevingscheck/kaarten.js): luchtfoto vaal, percelen, themalaag, perceelgrens */
-.oc-tk { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; border: 1px solid var(--line); background: #F4F3EF; }
-.oc-tk img, .oc-tk svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.oc-tk svg { pointer-events: none; }
+
+/* tabbladen */
+.oc-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px 0 14px; overflow-x: auto; }
+.oc-tab { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; font-size: 13.5px; font-weight: 500; color: var(--ink-soft); background: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.oc-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.oc-tab-n { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--line-soft); color: var(--ink-soft); }
+.oc-tab[aria-selected="true"] .oc-tab-n { background: var(--accent-soft); color: var(--accent); }
+
+/* resultaten: per rubriek één lijst met scheidingslijnen */
+.oc-rubriekblok { margin-bottom: 16px; }
+.oc-rubriek { margin: 0 0 6px; font-size: 10.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
+.oc-lijstvlak { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.oc-rij { border-top: 1px solid var(--line-soft); position: relative; }
+.oc-rij:first-child { border-top: none; }
+.oc-rij[data-s="aandacht"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--waarschuwing); }
+.oc-rij-kop { display: flex; align-items: center; gap: 8px; padding-right: 14px; }
+.oc-rij-knop { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 6px 11px 16px; background: none; text-align: left; }
+.oc-rij-knop:hover .oc-rij-titel { color: var(--accent); }
+.oc-rij-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.oc-rij-titel { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.oc-rij-sam { font-size: 12.5px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
+.oc-pijl { color: var(--ink-faint); flex: 0 0 auto; transition: transform .15s ease; }
+.oc-rij[data-open] .oc-pijl { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .oc-pijl { transition: none; } }
+.oc-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 18px 16px 52px; background: var(--paper-raised); }
+.oc-detail[data-met-kaart] { grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); }
+@media (max-width: 760px) { .oc-detail, .oc-detail[data-met-kaart] { grid-template-columns: minmax(0, 1fr); padding-left: 16px; } }
+.oc-detail-tekst { font-size: 13px; line-height: 1.55; min-width: 0; }
+.oc-lijst { margin: 0 0 10px; padding-left: 18px; list-style: disc; }
+.oc-lijst li + li { margin-top: 3px; }
+.oc-rapportzin { margin: 10px 0; padding: 10px 12px; background: var(--paper); border-radius: 6px; border: 1px solid var(--line-soft); }
+.oc-rapportzin .oc-label { margin-bottom: 3px; }
+.oc-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 4px; }
+.oc-links a { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.oc-bron { font-size: 11.5px; color: var(--ink-faint); }
+.oc-detail-kaart { min-width: 0; }
+.oc-kaart-onder { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+
+/* schakelaar "In rapport" */
+.oc-schakel { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); cursor: pointer; white-space: nowrap; user-select: none; }
+.oc-schakel input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.oc-schakel-baan { position: relative; width: 30px; height: 17px; border-radius: 999px; background: var(--line); transition: background-color .15s ease; flex: 0 0 auto; }
+.oc-schakel-baan span { position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s ease; }
+.oc-schakel input:checked + .oc-schakel-baan { background: var(--accent); }
+.oc-schakel input:checked + .oc-schakel-baan span { transform: translateX(13px); }
+.oc-schakel input:focus-visible + .oc-schakel-baan { outline: 2px solid var(--accent); outline-offset: 2px; }
+.oc-schakel[data-uit] { cursor: default; opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .oc-schakel-baan, .oc-schakel-baan span { transition: none; } }
+
+/* kaarten: luchtfoto vaal, percelen, themalaag, perceelgrens, schaal en noordpijl */
+.oc-tk { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: #F4F3EF; }
+.oc-tk > img, .oc-tk > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.oc-tk > svg { pointer-events: none; }
 .oc-tk-onder { filter: grayscale(.55); opacity: .6; }
 .oc-tk-thema { opacity: .68; }
-.oc-tk-melding { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(16,24,40,.7); color: #fff; font-size: 11px; }
-.oc-tk-knop { display: block; width: 100%; padding: 0; cursor: zoom-in; background: none; border-radius: 6px; }
-.oc-kaartblok { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 12px; align-items: start; margin: 10px 0; }
-@media (max-width: 640px) { .oc-kaartblok { grid-template-columns: minmax(0, 1fr); } .oc-kaartblok .oc-tk-knop { max-width: 320px; } }
-.oc-legende-details > summary { cursor: pointer; list-style: none; font-weight: 500; }
-.oc-legende-details > summary::-webkit-details-marker { display: none; }
-.oc-legende-details > summary::before { content: "▸ "; }
-.oc-legende-details[open] > summary::before { content: "▾ "; }
-.oc-legenden { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 6px; }
-.oc-legenden img { position: static; display: block; max-width: 100%; height: auto; margin-top: 3px; background: #fff; border-radius: 3px; }
-.oc-kaart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 10px; }
+.oc-tk-melding { position: absolute; left: 8px; top: 8px; padding: 2px 7px; border-radius: 4px; background: rgba(16,24,40,.72); color: #fff; font-size: 11px; }
+.oc-noord { position: absolute; top: 7px; right: 7px; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 3px 4px 2px; border-radius: 5px; background: rgba(255,255,255,.88); color: #1A1C1E; font-size: 9px; font-weight: 700; line-height: 1; }
+/* de breedte van .oc-schaal (inline, in % van de kaart) is precies de lengte van de balk */
+.oc-schaal { position: absolute; left: 8px; bottom: 8px; box-sizing: content-box; display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 3px; border-radius: 5px; background: rgba(255,255,255,.88); }
+.oc-schaal-balk { display: block; width: 100%; height: 5px; box-sizing: border-box; border: 1.5px solid #1A1C1E; border-top: none; }
+.oc-schaal-label { font-size: 9.5px; font-weight: 600; color: #1A1C1E; line-height: 1; }
+.oc-tk-knop { display: block; width: 100%; padding: 0; cursor: zoom-in; background: none; border-radius: 8px; }
+.oc-kaart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 14px; }
 .oc-kaart-tegel { margin: 0; min-width: 0; }
-.oc-kaart-tegel .oc-teken { width: 18px; height: 18px; font-size: 10px; margin-top: 1px; }
-.oc-kaart-groot { width: min(94vw, 1100px); max-height: 92vh; display: grid; grid-template-columns: minmax(0, min(85vh, 640px)) minmax(220px, 1fr); background: var(--paper-raised); overflow: auto; }
-.oc-kaart-groot .oc-tk { border: none; border-radius: 0; }
-.oc-kaart-groot-info { padding: 14px 16px; min-width: 0; }
-.oc-sluit { font-size: 22px; line-height: 1; padding: 0 6px; color: var(--ink-soft); background: none; }
-@media (max-width: 760px) { .oc-kaart-groot { grid-template-columns: minmax(0, 1fr); } }
+.oc-kaart-tegel figcaption { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.oc-tegel-titel { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.oc-tegel-lagen { min-height: 18px; }
+.oc-legenden { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 6px; }
+.oc-legende-titel { font-size: 12px; font-weight: 600; color: var(--ink); }
+.oc-legenden img { display: block; max-width: 100%; height: auto; margin-top: 4px; background: #fff; border-radius: 3px; padding: 2px; }
+
+/* luchtfoto's */
+.oc-foto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.oc-foto { position: relative; display: block; padding: 0; cursor: zoom-in; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--line-soft); }
+.oc-foto img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+.oc-foto svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.oc-foto-jaar { position: absolute; left: 7px; bottom: 7px; padding: 1px 7px; border-radius: 4px; background: rgba(16,24,40,.75); color: #fff; font-size: 12px; font-weight: 600; }
+
+/* vergroting (kaart of luchtfoto) */
+.oc-lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16,24,40,.78); }
+.oc-groot { width: min(94vw, 1120px); max-height: 92vh; display: grid; grid-template-columns: minmax(0, min(84vh, 660px)) minmax(240px, 1fr); background: var(--paper-raised); border-radius: 10px; overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.oc-groot > .oc-tk { border: none; border-radius: 0; }
+.oc-groot-info { padding: 16px 18px; min-width: 0; color: var(--ink); }
+.oc-groot-kop { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; font-size: 15px; }
+.oc-groot-nav { display: flex; gap: 8px; margin-top: 14px; }
+.oc-sluit { font-size: 24px; line-height: 1; padding: 0 4px; color: var(--ink-soft); background: none; }
+@media (max-width: 760px) { .oc-groot { grid-template-columns: minmax(0, 1fr); } }
+
+.oc-voorbehoud { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.5; color: var(--ink-soft); margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.oc-voorbehoud svg { flex: 0 0 auto; margin-top: 2px; color: var(--ink-faint); }
+.oc-kaart-groep + .oc-kaart-groep { margin-top: 18px; }

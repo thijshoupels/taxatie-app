@@ -23,38 +23,49 @@ const WATERINFO = "https://inspirepub.waterinfo.be/arcgis/services/informatiepli
 const PLAN_LAAG = {
   "Gemeentelijk RUP": "lu:lu_gemrup_gv", "Provinciaal RUP": "lu:lu_prorup_gv", "Gewestelijk RUP": "lu:lu_gewrup_gv", BPA: "lu:lu_bpa_gv",
 };
-const RVV = ["Rvvnr", "Rvvven", "Rvvrup", "Rvviwb", "Rvvdvw", "Rvvsbz", "Rvvhaven", "RvvRvkUkw", "RvvRvkGiw", "Rvvnir", "Rvvlir", "Rvvcp"];
 
-// themalagen per check: [{ titel, dienst, lagen }]
+const BRON = {
+  waterinfo: "VMM – Waterinfo", omgeving: "Departement Omgeving", dv: "Digitaal Vlaanderen",
+  erfgoed: "Agentschap Onroerend Erfgoed", ovam: "OVAM", anb: "Agentschap Natuur en Bos",
+};
+
+// themalagen per check: [{ id, titel, bron, dienst, lagen }] — "id" identificeert de laag bij het
+// bewaren van welke lagen in de app effectief geladen zijn (zie kaartInRapport hieronder)
 export function themaLagen(c) {
+  return themaLagenZonderId(c).map((l) => ({ ...l, id: `${l.dienst}|${l.lagen}` }));
+}
+
+function themaLagenZonderId(c) {
   if (!c || !c.key) return [];
   switch (c.key) {
     case "overstroming":
       return [
-        { titel: "Overstromingsgevoelig door hevige neerslag", dienst: `${WATERINFO}overstromingsgevoelige_gebieden_pluviaal/MapServer/WMSServer`, lagen: "0" },
-        { titel: "Overstromingsgevoelig door waterlopen", dienst: `${WATERINFO}overstromingsgevoelige_gebieden_fluviaal/MapServer/WMSServer`, lagen: "0" },
+        { titel: "Overstromingsgevoelig door hevige neerslag", bron: BRON.waterinfo, dienst: `${WATERINFO}overstromingsgevoelige_gebieden_pluviaal/MapServer/WMSServer`, lagen: "0" },
+        { titel: "Overstromingsgevoelig door waterlopen", bron: BRON.waterinfo, dienst: `${WATERINFO}overstromingsgevoelige_gebieden_fluviaal/MapServer/WMSServer`, lagen: "0" },
       ];
     case "bestemming": {
       const plannen = [...new Set(((c.ruw && c.ruw.geldend) || []).map((z) => PLAN_LAAG[z.plantype]).filter(Boolean))];
       return [
-        { titel: "Gewestplan", dienst: MERC, lagen: "lu:lu_gwp_gv" },
-        ...plannen.map((laag) => ({ titel: Object.keys(PLAN_LAAG).find((k) => PLAN_LAAG[k] === laag), dienst: MERC, lagen: laag })),
+        { titel: "Gewestplan", bron: BRON.omgeving, dienst: MERC, lagen: "lu:lu_gwp_gv" },
+        ...plannen.map((laag) => ({ titel: Object.keys(PLAN_LAAG).find((k) => PLAN_LAAG[k] === laag), bron: BRON.omgeving, dienst: MERC, lagen: laag })),
       ];
     }
     case "rooilijn":
-      return [{ titel: "Rooilijnen en onteigeningsplannen (RUP, BPA)", dienst: MERC, lagen: "lu:lu_gemrup_roo_ln,lu:lu_bpa_roo_ln,lu:lu_gemrup_ont_ct,lu:lu_bpa_ont_ct" }];
+      return [{ titel: "Rooilijnen en onteigeningsplannen (RUP, BPA)", bron: BRON.omgeving, dienst: MERC, lagen: "lu:lu_gemrup_roo_ln,lu:lu_bpa_roo_ln,lu:lu_gemrup_ont_ct,lu:lu_bpa_ont_ct" }];
     case "voorkoop":
-      return [{ titel: "Vlaamse voorkooprechten", dienst: `${GEO}RVV/wms`, lagen: RVV.join(",") }];
+      // de WMS van het "Geografisch themabestand Vlaamse voorkooprechten" (datavindplaats); de
+      // dienst RVV/wms bestaat niet (de check zelf gebruikt RVV/wfs)
+      return [{ titel: "Vlaamse voorkooprechten", bron: BRON.dv, dienst: `${GEO}rvvthemabestand/wms`, lagen: "RVVThema" }];
     case "erfgoed":
-      return [{ titel: "Aangeduid onroerend erfgoed", dienst: MERC, lagen: "ps:ps_aandobj" }];
+      return [{ titel: "Aangeduid onroerend erfgoed", bron: BRON.erfgoed, dienst: MERC, lagen: "ps:ps_aandobj" }];
     case "geluid":
-      return [{ titel: "Geluidsbelasting Lden 2021 (weg- en spoorverkeer)", dienst: MERC, lagen: "hh:hh_weg_lden_2021_c,hh:hh_spoor_lden_2021_c" }];
+      return [{ titel: "Geluidsbelasting Lden 2021 (weg- en spoorverkeer)", bron: BRON.omgeving, dienst: MERC, lagen: "hh:hh_weg_lden_2021_c,hh:hh_spoor_lden_2021_c" }];
     case "mobiscore":
-      return [{ titel: "Mobiscore per hectare", dienst: MERC, lagen: "ni:ni_mobiscore_ha" }];
+      return [{ titel: "Mobiscore per hectare", bron: BRON.omgeving, dienst: MERC, lagen: "ni:ni_mobiscore_ha" }];
     case "bodem":
-      return [{ titel: "Uitspraken bodemonderzoeken (OVAM)", dienst: OVAM, lagen: "ovam:uitspraak_bodemonderzoeken" }];
+      return [{ titel: "Uitspraken bodemonderzoeken", bron: BRON.ovam, dienst: OVAM, lagen: "ovam:uitspraak_bodemonderzoeken" }];
     case "natuur":
-      return [{ titel: "VEN en Natura 2000", dienst: MERC, lagen: "ps:ps_ven,ps:ps_hbtrl,ps:ps_vglrl" }];
+      return [{ titel: "VEN en Natura 2000", bron: BRON.anb, dienst: MERC, lagen: "ps:ps_ven,ps:ps_hbtrl,ps:ps_vglrl" }];
     default:
       return [];
   }
@@ -91,7 +102,9 @@ export function kaartVoorCheck(res, c, { breedte = 480, marge = 60 } = {}) {
     kader,
     breedte,
     ondergrond: recentst ? getMapUrl(`${GEO}OMW/wms`, recentst.laag, kader, breedte, { transparant: false, formaat: "image/jpeg" }) : null,
-    percelen: getMapUrl(`${GEO}Adpf/wms`, "Adpf", kader, breedte),
+    // enkel de perceelsgrenzen (GrAdpf): de laag "Adpf" kleurt elk perceel geel en bedekt zo de
+    // luchtfoto (zo stond het in de eerste versie van het verslag)
+    percelen: getMapUrl(`${GEO}Adpf/wms`, "GrAdpf", kader, breedte),
     lagen: lagen.map((l) => ({ ...l, url: getMapUrl(l.dienst, l.lagen, kader, breedte), legenden: l.lagen.split(",").map((x) => legendeUrl(l.dienst, x)) })),
     contour: p.geometrie ? contourPad(p.geometrie, kader, breedte) : "",
   };
@@ -105,3 +118,23 @@ export function kaartenVoor(res, opties) {
 
 // staat de kaart van deze check aangevinkt voor het verslag?
 export const kaartInRapport = (res, key) => !!(res && res.kaarten && res.kaarten[key] && res.kaarten[key].inRapport === true);
+
+// De themalagen die in het verslag mogen: enkel die welke in de app effectief geladen zijn
+// (res.kaarten[key].lagen). Een kaartlaag die de overheid niet (meer) levert, zou in de PDF anders
+// als gebroken afbeelding verschijnen. Oudere keuzes zonder die lijst: alle lagen.
+export function lagenVoorVerslag(res, kaart) {
+  const keuze = res && res.kaarten && res.kaarten[kaart.key];
+  if (!keuze || !Array.isArray(keuze.lagen)) return kaart.lagen;
+  return kaart.lagen.filter((l) => keuze.lagen.includes(l.id));
+}
+
+// Schaalbalk: een rond getal van ongeveer een vierde van de kaartbreedte, als percentage
+const RONDE_AFSTANDEN = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+export function schaalbalk(kader) {
+  if (!geldigKader(kader)) return null;
+  const midLat = (kader[1] + kader[3]) / 2;
+  const breedteM = (kader[2] - kader[0]) * 111320 * Math.cos((midLat * Math.PI) / 180);
+  if (!(breedteM > 0)) return null;
+  const meter = [...RONDE_AFSTANDEN].reverse().find((m) => m <= breedteM * 0.3) || RONDE_AFSTANDEN[0];
+  return { meter, pct: Math.round((meter / breedteM) * 1000) / 10, label: meter >= 1000 ? `${meter / 1000} km` : `${meter} m` };
+}

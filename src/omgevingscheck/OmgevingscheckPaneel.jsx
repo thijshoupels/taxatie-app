@@ -6,31 +6,34 @@
 //   - de kleuren volgen het thema van de app (licht en donker) via klassen in index.css;
 //   - het resultaat staat in het pand zelf (d.omgevingscheck), zodat elk pand van een dossier met
 //     meerdere panden zijn eigen check heeft;
-//   - bovenaan staan VOORSTELLEN voor de velden die de schatter nu met de hand kiest (watertoets,
-//     gewestplan, voorkooprecht, erfgoed, Mobiscore), elk met een knop "Overnemen" — niets wordt
-//     vanzelf ingevuld (zie domein/omgevingVoorstellen.js);
-//   - een resultaat dat bij een ander perceel hoort (CaPaKey achteraf gewijzigd) wordt niet
-//     gebruikt: geen voorstellen en niet in het verslag, enkel de vraag om opnieuw uit te voeren;
-//   - de recentste luchtfoto kan mee in het verslag (vinkje bij de luchtfoto's);
-//   - per check een kaart (luchtfoto + percelen + themalaag + perceelgrens, zie kaarten.js), in de
-//     check zelf en in een galerij; per kaart een vinkje "Kaart in rapport" — standaard aan bij een
-//     aandachtspunt, zodra de kaart geladen is.
+//   - VOORSTELLEN voor de velden die de schatter nu met de hand kiest (watertoets, gewestplan,
+//     voorkooprecht, erfgoed, Mobiscore), elk met een knop "Overnemen" — niets wordt vanzelf
+//     ingevuld (zie domein/omgevingVoorstellen.js);
+//   - een resultaat dat bij een ander perceel of pand hoort, wordt niet gebruikt: geen voorstellen
+//     en niet in het verslag, enkel de vraag om opnieuw uit te voeren;
+//   - per check een themakaart (kaarten.js), in de check zelf en op het tabblad "Kaarten", met een
+//     schakelaar "In rapport" — standaard aan bij een aandachtspunt, zodra de kaart geladen is.
+//     Bewaard wordt ook welke kaartlagen effectief laadden: enkel die gaan naar het verslag.
+//
+// Opbouw (december 2026, herwerkt voor een rustiger, professioneler beeld):
+//   kopkaart (perceel + telling per status + opnieuw uitvoeren) → voorstellen (tabel) →
+//   tabbladen Resultaten | Kaarten | Luchtfoto's → voorbehoud.
 import React, { useEffect, useRef, useState } from "react";
-import { MapPin, ExternalLink, Loader2, Check, RefreshCw } from "lucide-react";
+import { MapPin, ExternalLink, Loader2, Check, RefreshCw, ChevronDown, Search, Info } from "lucide-react";
 import { runOmgevingscheck, normCapakey, CHECKS, RUBRIEKEN, STATUS, datumNL, luchtfotoUrl, veiligeUrl } from "./omgevingscheck.js";
 import { checkHoortBijPerceel, voorstellenUitCheck, voorstelToegepast, wijzigingenVoor } from "../domein/omgevingVoorstellen.js";
 import { heeftAdres, adresRegel } from "../domein/locatie.js";
-import { kaartenVoor, kaartVoorCheck, kaartInRapport } from "./kaarten.js";
-import { INK, INK_SOFT, ACCENT, ACCENT_CONTRAST, LINE, SANS } from "../constants.js";
+import { kaartenVoor, kaartVoorCheck, kaartInRapport, schaalbalk } from "./kaarten.js";
+import { INK, INK_SOFT, ACCENT, LINE, SANS } from "../constants.js";
 import { inputStyle } from "../ui/velden.jsx";
 
 const STATUS_INFO = {
-  [STATUS.AANDACHT]: { teken: "!", label: "Aandachtspunt" },
-  [STATUS.INFO]: { teken: "i", label: "Ter info" },
-  [STATUS.OK]: { teken: "✓", label: "In orde" },
-  [STATUS.ONBEKEND]: { teken: "?", label: "Niet gecontroleerd" },
+  [STATUS.AANDACHT]: { teken: "!", label: "Aandachtspunt", meervoud: "Aandachtspunten" },
+  [STATUS.INFO]: { teken: "i", label: "Ter info", meervoud: "Ter info" },
+  [STATUS.OK]: { teken: "✓", label: "In orde", meervoud: "In orde" },
+  [STATUS.ONBEKEND]: { teken: "?", label: "Niet gecontroleerd", meervoud: "Niet gecontroleerd" },
 };
-const STATUS_VOLGORDE = [STATUS.AANDACHT, STATUS.INFO, STATUS.ONBEKEND, STATUS.OK];
+const STATUS_VOLGORDE = [STATUS.AANDACHT, STATUS.INFO, STATUS.OK, STATUS.ONBEKEND];
 
 /** "TEMSE 4 AFD/TIELRODE/" -> "Tielrode"; "SINT-NIKLAAS 1 AFD" -> "Sint-Niklaas 1". */
 function afdelingNaam(a) {
@@ -39,32 +42,63 @@ function afdelingNaam(a) {
   return deel.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a1, b) => a1 + b.toUpperCase());
 }
 
-const Teken = ({ s, vaag }) => (
-  <span className="oc-teken" data-s={s || STATUS.ONBEKEND} style={vaag ? { opacity: 0.4 } : undefined}
-    title={STATUS_INFO[s]?.label}>{s ? STATUS_INFO[s].teken : "…"}</span>
+const Teken = ({ s, vaag, klein }) => (
+  <span className="oc-teken" data-s={s || STATUS.ONBEKEND} data-klein={klein ? "ja" : undefined}
+    style={vaag ? { opacity: 0.4 } : undefined} title={STATUS_INFO[s]?.label}>{s ? STATUS_INFO[s].teken : "…"}</span>
 );
 
+// schakelaar in plaats van een los vinkje: "In rapport" aan/uit
+function Schakelaar({ aan, onWissel, label, uit }) {
+  return (
+    <label className="oc-schakel" data-uit={uit ? "ja" : undefined}>
+      <input type="checkbox" role="switch" checked={!!aan} disabled={uit} onChange={(e) => onWissel(e.target.checked)} />
+      <span className="oc-schakel-baan" aria-hidden="true"><span /></span>
+      <span>{label}</span>
+    </label>
+  );
+}
+
+// schaalbalk en noordpijl over een kaart of luchtfoto
+function KaartAanduiding({ kader }) {
+  const schaal = schaalbalk(kader);
+  return (
+    <>
+      <span className="oc-noord" aria-hidden="true">
+        <svg viewBox="0 0 20 26" width="14" height="18"><path d="M10 1 L17 22 L10 17 L3 22 Z" fill="#1A1C1E" /><path d="M10 1 L10 17 L3 22 Z" fill="#fff" /></svg>
+        <span>N</span>
+      </span>
+      {schaal && (
+        <span className="oc-schaal" style={{ width: `${schaal.pct}%` }} aria-label={`Schaal: ${schaal.label}`}>
+          <span className="oc-schaal-balk" />
+          <span className="oc-schaal-label">{schaal.label}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
 // Eén themakaart: gestapelde WMS-afbeeldingen + de perceelgrens. Een themalaag die niet laadt
-// (dienst tijdelijk weg, laag hernoemd) verdwijnt; de kaart telt als "geladen" zodra minstens één
-// themalaag binnen is — pas dan kan ze in het verslag.
-export function ThemaKaartBeeld({ kaart, onGeladen, klein }) {
+// (dienst tijdelijk weg, laag hernoemd) verdwijnt; elke laag die wél laadt, meldt zich via
+// onGeladen(key, laagId) — enkel die lagen kunnen in het verslag.
+export function ThemaKaartBeeld({ kaart, onGeladen, aanduiding = true }) {
   const [mislukt, setMislukt] = useState({});
   const [binnen, setBinnen] = useState({});
   const alleMislukt = kaart.lagen.every((l) => mislukt[l.url]);
   return (
-    <div className="oc-tk" data-klein={klein ? "ja" : undefined}>
+    <div className="oc-tk">
       {kaart.ondergrond && <img className="oc-tk-onder" src={kaart.ondergrond} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-      <img className="oc-tk-laag" src={kaart.percelen} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+      <img src={kaart.percelen} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
       {kaart.lagen.map((l) => !mislukt[l.url] && (
-        <img key={l.url} className="oc-tk-laag oc-tk-thema" src={l.url} alt="" loading="lazy"
+        <img key={l.url} className="oc-tk-thema" src={l.url} alt="" loading="lazy"
           onError={() => setMislukt((m) => ({ ...m, [l.url]: true }))}
-          onLoad={() => { setBinnen((b) => ({ ...b, [l.url]: true })); if (onGeladen) onGeladen(kaart.key); }} />
+          onLoad={() => { setBinnen((b) => ({ ...b, [l.url]: true })); if (onGeladen) onGeladen(kaart.key, l.id); }} />
       ))}
       {kaart.contour && (
         <svg viewBox={`0 0 ${kaart.breedte} ${kaart.breedte}`} preserveAspectRatio="none" aria-hidden="true">
-          <path d={kaart.contour} fill="none" stroke="#F04438" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+          <path d={kaart.contour} fill="none" stroke="#E0362C" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
         </svg>
       )}
+      {aanduiding && <KaartAanduiding kader={kaart.kader} />}
       {alleMislukt && <span className="oc-tk-melding">Kaartlaag niet beschikbaar</span>}
       {!alleMislukt && !Object.keys(binnen).length && <span className="oc-tk-melding" aria-hidden="true">Kaart laden…</span>}
     </div>
@@ -76,7 +110,7 @@ function Legenden({ kaart }) {
     <div className="oc-legenden">
       {kaart.lagen.map((l) => (
         <div key={l.url}>
-          <div className="text-xs" style={{ fontWeight: 600, color: INK }}>{l.titel}</div>
+          <div className="oc-legende-titel">{l.titel}</div>
           {l.legenden.map((u) => <img key={u} src={u} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />)}
         </div>
       ))}
@@ -84,64 +118,58 @@ function Legenden({ kaart }) {
   );
 }
 
-function KaartBlok({ kaart, geladen, onGeladen, inRapport, onRapport, onVergroot }) {
+// detail van één check: links de bevindingen, rechts de kaart
+function CheckDetail({ c, kaartProps }) {
   return (
-    <div className="oc-kaartblok">
-      <button type="button" className="oc-tk-knop" onClick={onVergroot} title="Klik om te vergroten">
-        <ThemaKaartBeeld kaart={kaart} onGeladen={onGeladen} />
-      </button>
-      <div className="flex flex-col gap-1.5" style={{ minWidth: 0 }}>
-        <div style={{ color: INK }}>{kaart.lagen.map((l) => l.titel).join(" · ")}</div>
-        <div style={{ color: INK_SOFT }}>Rode lijn: perceelgrens. Ondergrond: recentste luchtfoto en kadastrale percelen.</div>
-        <details className="oc-legende-details"><summary style={{ color: ACCENT }}>Legende</summary><Legenden kaart={kaart} /></details>
-        {geladen ? (
-          <label className="oc-vink" style={{ padding: 0 }}>
-            <input type="checkbox" checked={!!inRapport} onChange={(e) => onRapport(e.target.checked)} />
-            <span>Kaart in rapport</span>
-          </label>
-        ) : <span style={{ color: INK_SOFT }}>Kaart in rapport: kan zodra de kaart geladen is.</span>}
+    <div className="oc-detail" data-met-kaart={kaartProps ? "ja" : undefined}>
+      <div className="oc-detail-tekst">
+        {c.details?.length > 0 && <ul className="oc-lijst">{c.details.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+        {c.rapportzin && (
+          <div className="oc-rapportzin">
+            <div className="oc-label">Tekst in het rapport</div>
+            {c.rapportzin}
+          </div>
+        )}
+        {c.links?.length > 0 && (
+          <div className="oc-links">
+            {c.links.filter((l) => veiligeUrl(l.url)).map((l) => (
+              <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label} <ExternalLink size={11} /></a>
+            ))}
+          </div>
+        )}
+        <div className="oc-bron">Bron: {c.bron}</div>
       </div>
+      {kaartProps && (
+        <div className="oc-detail-kaart">
+          <button type="button" className="oc-tk-knop" onClick={kaartProps.onVergroot} title="Klik om te vergroten met legende">
+            <ThemaKaartBeeld kaart={kaartProps.kaart} onGeladen={kaartProps.onGeladen} />
+          </button>
+          <div className="oc-kaart-onder">
+            <span className="oc-klein">{kaartProps.kaart.lagen.map((l) => l.titel).join(" · ")}</span>
+            <Schakelaar aan={kaartProps.inRapport} uit={!kaartProps.geladen} onWissel={kaartProps.onRapport}
+              label={kaartProps.geladen ? "Kaart in rapport" : "Kaart laden…"} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function CheckKaart({ c, open, onToggle, onRapport, kaartProps }) {
+function CheckRij({ c, open, onToggle, onRapport, kaartProps }) {
   return (
-    <div className="oc-kaart" data-s={c.status}>
-      <div className="flex items-center">
-        <button type="button" className="oc-kaart-kop" onClick={onToggle} aria-expanded={open}>
+    <div className="oc-rij" data-s={c.status} data-open={open ? "ja" : undefined}>
+      <div className="oc-rij-kop">
+        <button type="button" className="oc-rij-knop" onClick={onToggle} aria-expanded={open}>
           <Teken s={c.status} />
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="block text-sm" style={{ fontWeight: 600, color: INK }}>{c.titel}</span>
-            <span className="block text-xs" style={{ color: INK_SOFT }}>{c.samenvatting}</span>
+          <span className="oc-rij-tekst">
+            <span className="oc-rij-titel">{c.titel}</span>
+            <span className="oc-rij-sam">{c.samenvatting}</span>
           </span>
-          <span aria-hidden="true" className="text-xs" style={{ color: INK_SOFT }}>{open ? "▲" : "▼"}</span>
+          <ChevronDown size={16} className="oc-pijl" aria-hidden="true" />
         </button>
-        <label className="oc-vink" title="Opnemen in het verslag">
-          <input type="checkbox" checked={c.inRapport !== false} disabled={c.status === STATUS.ONBEKEND}
-            onChange={(e) => onRapport(e.target.checked)} />
-          <span>In rapport</span>
-        </label>
+        <Schakelaar aan={c.inRapport !== false} uit={c.status === STATUS.ONBEKEND} onWissel={onRapport} label="In rapport" />
       </div>
-      {open && (
-        <div className="oc-kaart-body text-xs" style={{ color: INK }}>
-          {c.details?.length > 0 && <ul className="oc-lijst">{c.details.map((t, i) => <li key={i}>{t}</li>)}</ul>}
-          {c.rapportzin && (
-            <div className="oc-rapportzin"><strong style={{ fontStyle: "normal" }}>Tekst in rapport: </strong>{c.rapportzin}</div>
-          )}
-          {kaartProps && <KaartBlok {...kaartProps} />}
-          {c.links?.length > 0 && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 my-1.5">
-              {c.links.filter((l) => veiligeUrl(l.url)).map((l) => (
-                <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline" style={{ color: ACCENT }}>
-                  {l.label} <ExternalLink size={11} />
-                </a>
-              ))}
-            </div>
-          )}
-          <div style={{ color: INK_SOFT }}>Bron: {c.bron}</div>
-        </div>
-      )}
+      {open && <CheckDetail c={c} kaartProps={kaartProps} />}
     </div>
   );
 }
@@ -151,39 +179,48 @@ function Luchtfoto({ foto, lf, onClick }) {
     <button type="button" className="oc-foto" onClick={onClick} title={`Luchtfoto ${foto.jaar} — klik om te vergroten`}>
       <img src={foto.url} alt={`Luchtfoto ${foto.jaar}`} loading="lazy" />
       <svg viewBox={`0 0 ${lf.breedte} ${lf.breedte}`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={lf.contour} fill="none" stroke="#F04438" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+        <path d={lf.contour} fill="none" stroke="#E0362C" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
       </svg>
       <span className="oc-foto-jaar">{foto.jaar}</span>
     </button>
   );
 }
 
-function Lightbox({ lf, index, onIndex, onSluit }) {
-  const foto = lf.fotos[index];
+function useEscape(onSluit, extra) {
   useEffect(() => {
-    const toets = (e) => {
-      if (e.key === "Escape") onSluit();
-      if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
-      if (e.key === "ArrowRight" && index < lf.fotos.length - 1) onIndex(index + 1);
-    };
+    const toets = (e) => { if (e.key === "Escape") onSluit(); else if (extra) extra(e); };
     window.addEventListener("keydown", toets);
     return () => window.removeEventListener("keydown", toets);
-  }, [index, lf, onIndex, onSluit]);
+  }, [onSluit, extra]);
+}
+
+function Lightbox({ lf, index, onIndex, onSluit }) {
+  const foto = lf.fotos[index];
+  useEscape(onSluit, (e) => {
+    if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
+    if (e.key === "ArrowRight" && index < lf.fotos.length - 1) onIndex(index + 1);
+  });
   if (!foto) return null;
   return (
     <div className="oc-lightbox" onClick={onSluit} role="dialog" aria-label={`Luchtfoto ${foto.jaar}`}>
-      <div className="oc-lightbox-kader" onClick={(e) => e.stopPropagation()}>
-        <div style={{ position: "relative" }}>
-          <img src={luchtfotoUrl(foto.laag, lf.kader, 1000)} alt={`Luchtfoto ${foto.jaar}`} style={{ display: "block", width: "100%", aspectRatio: "1 / 1" }} />
-          <svg viewBox={`0 0 ${lf.breedte} ${lf.breedte}`} preserveAspectRatio="none" aria-hidden="true"
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-            <path d={lf.contour} fill="none" stroke="#F04438" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+      <div className="oc-groot" onClick={(e) => e.stopPropagation()}>
+        <div className="oc-tk">
+          <img src={luchtfotoUrl(foto.laag, lf.kader, 1000)} alt={`Luchtfoto ${foto.jaar}`} />
+          <svg viewBox={`0 0 ${lf.breedte} ${lf.breedte}`} preserveAspectRatio="none" aria-hidden="true">
+            <path d={lf.contour} fill="none" stroke="#E0362C" strokeWidth={3} vectorEffect="non-scaling-stroke" />
           </svg>
+          <KaartAanduiding kader={lf.kader} />
         </div>
-        <div className="flex justify-between items-center px-2.5 py-2 text-sm" style={{ color: "#fff" }}>
-          <button type="button" className="oc-nav" disabled={index === 0} onClick={() => onIndex(index - 1)}>← {index > 0 ? lf.fotos[index - 1].jaar : ""}</button>
-          <span>Luchtfoto {foto.jaar} · Digitaal Vlaanderen</span>
-          <button type="button" className="oc-nav" disabled={index === lf.fotos.length - 1} onClick={() => onIndex(index + 1)}>{index < lf.fotos.length - 1 ? lf.fotos[index + 1].jaar : ""} →</button>
+        <div className="oc-groot-info">
+          <div className="oc-groot-kop">
+            <strong>Luchtfoto {foto.jaar}</strong>
+            <button type="button" className="oc-sluit" onClick={onSluit} aria-label="Sluiten">×</button>
+          </div>
+          <p className="oc-klein">Digitaal Vlaanderen, winteropname. Rode lijn: perceelgrens volgens het kadaster.</p>
+          <div className="oc-groot-nav">
+            <button type="button" className="oc-knop-licht" disabled={index === 0} onClick={() => onIndex(index - 1)}>← {index > 0 ? lf.fotos[index - 1].jaar : ""}</button>
+            <button type="button" className="oc-knop-licht" disabled={index === lf.fotos.length - 1} onClick={() => onIndex(index + 1)}>{index < lf.fotos.length - 1 ? lf.fotos[index + 1].jaar : ""} →</button>
+          </div>
         </div>
       </div>
     </div>
@@ -192,23 +229,21 @@ function Lightbox({ lf, index, onIndex, onSluit }) {
 
 function KaartVergroting({ res, check, onSluit }) {
   const kaart = kaartVoorCheck(res, check, { breedte: 1000 });
-  useEffect(() => {
-    const toets = (e) => { if (e.key === "Escape") onSluit(); };
-    window.addEventListener("keydown", toets);
-    return () => window.removeEventListener("keydown", toets);
-  }, [onSluit]);
+  useEscape(onSluit);
   if (!kaart) return null;
   return (
     <div className="oc-lightbox" onClick={onSluit} role="dialog" aria-label={`Kaart ${check.titel}`}>
-      <div className="oc-lightbox-kader oc-kaart-groot" onClick={(e) => e.stopPropagation()}>
+      <div className="oc-groot" onClick={(e) => e.stopPropagation()}>
         <ThemaKaartBeeld kaart={kaart} />
-        <div className="oc-kaart-groot-info">
-          <div className="flex justify-between items-start gap-3">
-            <strong style={{ color: INK }}>{check.titel}</strong>
+        <div className="oc-groot-info">
+          <div className="oc-groot-kop">
+            <span className="flex items-center gap-2"><Teken s={check.status} /><strong>{check.titel}</strong></span>
             <button type="button" className="oc-sluit" onClick={onSluit} aria-label="Sluiten">×</button>
           </div>
-          <div className="text-xs mb-2" style={{ color: INK_SOFT }}>{check.samenvatting} · rode lijn: perceelgrens</div>
+          <p className="oc-klein">{check.samenvatting}</p>
+          <div className="oc-label" style={{ marginTop: 14 }}>Legende</div>
           <Legenden kaart={kaart} />
+          <p className="oc-klein" style={{ marginTop: 12 }}>Rode lijn: perceelgrens. Ondergrond: luchtfoto en kadastrale percelen (Digitaal Vlaanderen).</p>
         </div>
       </div>
     </div>
@@ -227,15 +262,19 @@ export function OmgevingscheckPaneel({ d, set }) {
   const [fout, setFout] = useState("");
   const [voortgang, setVoortgang] = useState({});
   const [open, setOpen] = useState({});
+  const [tab, setTab] = useState("resultaten");
+  const [zoekOpen, setZoekOpen] = useState(false);
+  const [toonVoorstellen, setToonVoorstellen] = useState(false);
   const [alleFotos, setAlleFotos] = useState(false);
   const [fotoIndex, setFotoIndex] = useState(null);
-  const [kaartGeladen, setKaartGeladen] = useState({});
+  const [geladenLagen, setGeladenLagen] = useState({});
   const [vergroot, setVergroot] = useState(null);
   const ctl = useRef(null);
   // de laatste versie van het resultaat: meerdere kaarten kunnen vlak na elkaar laden en elk hun
-  // standaardkeuze bewaren — zonder deze ref zou de ene de andere overschrijven
+  // keuze bewaren — zonder deze ref zou de ene de andere overschrijven
   const resRef = useRef(res);
   resRef.current = res;
+  const geladenRef = useRef({});
 
   // CaPaKey of adres pas later ingevuld (of ander pand gekozen): het zoekveld volgt mee
   const standaard = standaardInvoer(d);
@@ -268,6 +307,7 @@ export function OmgevingscheckPaneel({ d, set }) {
       nieuw.voorPand = d.pandId || null;
       const eerst = nieuw.checks.find((c) => c.status === STATUS.AANDACHT);
       if (eerst) setOpen({ [eerst.key]: true });
+      setTab("resultaten"); setZoekOpen(false);
       set("omgevingscheck")(nieuw);
     } catch (e) {
       if (!ac.signal.aborted) setFout((e && e.message) || String(e));
@@ -276,19 +316,30 @@ export function OmgevingscheckPaneel({ d, set }) {
     }
   }
 
-  const zetKaartInRapport = (key, aan) => {
+  // keuze voor de kaart van één check bewaren (met de lagen die in de app laadden)
+  const bewaarKaart = (key, wijziging) => {
     const huidig = resRef.current;
     if (!huidig) return;
-    const nieuw = { ...huidig, kaarten: { ...(huidig.kaarten || {}), [key]: { inRapport: aan } } };
+    const vorige = (huidig.kaarten && huidig.kaarten[key]) || {};
+    const nieuw = { ...huidig, kaarten: { ...(huidig.kaarten || {}), [key]: { ...vorige, ...wijziging } } };
     resRef.current = nieuw;
     set("omgevingscheck")(nieuw);
   };
-  // eerste keer geladen: bij een aandachtspunt staat de kaart standaard in het verslag
-  const kaartIsGeladen = (key) => {
-    setKaartGeladen((g) => (g[key] ? g : { ...g, [key]: true }));
+  const zetKaartInRapport = (key, aan) => bewaarKaart(key, { inRapport: aan, lagen: geladenRef.current[key] || [] });
+  // een kaartlaag is geladen: bij een aandachtspunt staat de kaart standaard in het verslag, en
+  // een kaart die al in het verslag staat, krijgt de laag erbij
+  const laagIsGeladen = (key, laagId) => {
+    const lijst = geladenRef.current[key] || [];
+    if (!lijst.includes(laagId)) geladenRef.current = { ...geladenRef.current, [key]: [...lijst, laagId] };
+    setGeladenLagen(geladenRef.current);
     const huidig = resRef.current;
+    const keuze = huidig && huidig.kaarten && huidig.kaarten[key];
     const c = huidig && huidig.checks && huidig.checks.find((x) => x.key === key);
-    if (c && c.status === STATUS.AANDACHT && !(huidig.kaarten && huidig.kaarten[key])) zetKaartInRapport(key, true);
+    if (!keuze) {
+      if (c && c.status === STATUS.AANDACHT) zetKaartInRapport(key, true);
+    } else if (keuze.inRapport && Array.isArray(keuze.lagen) && !keuze.lagen.includes(laagId)) {
+      bewaarKaart(key, { lagen: [...keuze.lagen, laagId] });
+    }
   };
   const zetInRapport = (key, aan) => set("omgevingscheck")({ ...res, checks: res.checks.map((c) => (c.key === key ? { ...c, inRapport: aan } : c)) });
   const neemOver = (lijst) => Object.entries(wijzigingenVoor(lijst)).forEach(([k, v]) => set(k)(v));
@@ -296,203 +347,237 @@ export function OmgevingscheckPaneel({ d, set }) {
   const hoort = checkHoortBijPerceel(res, d);
   const andereCapakey = res && res.perceel && normCapakey(d.capakey) && normCapakey(d.capakey) !== normCapakey(res.perceel.capakey);
   const voorstellen = hoort ? voorstellenUitCheck(res) : [];
-  const open_ = voorstellen.filter((v) => !voorstelToegepast(d, v));
+  const openVoorstellen = voorstellen.filter((v) => !voorstelToegepast(d, v));
   const checks = (res && res.checks) || [];
   const lf = res && res.luchtfotos;
-  const fotos = lf && lf.fotos ? (alleFotos ? lf.fotos : lf.fotos.slice(-6)) : [];
+  const fotos = lf && lf.fotos ? (alleFotos ? lf.fotos : lf.fotos.slice(-8)) : [];
   const p = res && res.perceel;
   const kaarten = hoort ? kaartenVoor(res) : [];
-  const kaartVan = (key) => kaarten.find((k) => k.key === key);
   const kaartPropsVoor = (key) => {
-    const kaart = kaartVan(key);
+    const kaart = kaarten.find((k) => k.key === key);
     return kaart ? {
-      kaart, geladen: !!kaartGeladen[key], onGeladen: kaartIsGeladen,
+      kaart, geladen: !!(geladenLagen[key] && geladenLagen[key].length), onGeladen: laagIsGeladen,
       inRapport: kaartInRapport(res, key), onRapport: (aan) => zetKaartInRapport(key, aan), onVergroot: () => setVergroot(key),
     } : null;
   };
+  const toonZoek = !res || !hoort || zoekOpen;
+  const resultaatZichtbaar = res && !bezig && hoort && p;
+  const afd = p ? afdelingNaam(p.afdeling) : "";
+
+  const zoekRij = (
+    <div className="oc-zoek">
+      <div className="oc-zoek-veld">
+        <Search size={15} aria-hidden="true" />
+        <input style={{ ...inputStyle, paddingLeft: 34 }} value={invoer} onChange={(e) => setInvoer(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); uitvoeren(); } }}
+          placeholder="CaPaKey (bv. 46026B0581/00C000) of adres" disabled={bezig} aria-label="CaPaKey of adres voor de omgevingscheck" />
+      </div>
+      <button type="button" onClick={uitvoeren} disabled={bezig || !invoer.trim()} className="oc-knop">
+        {bezig ? <Loader2 size={14} className="animate-spin" /> : null}
+        {bezig ? "Bezig…" : "Check uitvoeren"}
+      </button>
+    </div>
+  );
 
   return (
     <div className="mb-8 omgevingscheck">
-      <div className="flex items-center gap-2.5 mb-2">
+      <div className="flex items-center gap-2.5 mb-3">
         <MapPin size={15} style={{ color: ACCENT, flexShrink: 0 }} />
         <h3 style={{ fontFamily: SANS, fontSize: 16, color: INK, fontWeight: 600, letterSpacing: "-0.01em", whiteSpace: "nowrap" }}>Omgevingscheck</h3>
         <span aria-hidden="true" style={{ flex: 1, height: 1, background: LINE, marginLeft: 4 }} />
       </div>
-      <p className="text-xs mb-3" style={{ color: INK_SOFT }}>
-        Openbare gegevens van de Vlaamse overheid voor dit perceel: overstroming, bestemming, rooilijn, voorkooprecht, erfgoed,
-        geluid, ontsluiting, Mobiscore, bodem en natuur — met luchtfoto's per jaar. Voorstellen voor de velden hieronder neem je zelf over.
-      </p>
 
-      <div className="flex flex-wrap gap-2 mb-3">
-        <input style={{ ...inputStyle, flex: "1 1 260px", width: "auto" }} value={invoer} onChange={(e) => setInvoer(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); uitvoeren(); } }}
-          placeholder="CaPaKey (bv. 46026B0581/00C000) of adres" disabled={bezig} aria-label="CaPaKey of adres voor de omgevingscheck" />
-        <button type="button" onClick={uitvoeren} disabled={bezig || !invoer.trim()}
-          className="inline-flex items-center gap-2 rounded px-4 py-2 text-sm"
-          style={{ background: ACCENT, color: ACCENT_CONTRAST, fontWeight: 600, opacity: bezig || !invoer.trim() ? 0.55 : 1 }}>
-          {bezig ? <Loader2 size={14} className="animate-spin" /> : res ? <RefreshCw size={14} /> : null}
-          {bezig ? "Bezig…" : res ? "Opnieuw uitvoeren" : "Check uitvoeren"}
-        </button>
-      </div>
-      {!normCapakey(invoer) && invoer.trim() && !bezig && (
-        <p className="text-xs -mt-1.5 mb-3" style={{ color: INK_SOFT }}>Zonder CaPaKey zoekt de check het perceel op via het adres; een CaPaKey is betrouwbaarder.</p>
-      )}
-
-      {fout && <div className="oc-melding text-sm mb-3" data-s="aandacht" role="alert">{fout}</div>}
-
-      {bezig && (
-        <div className="oc-blok text-sm mb-3" aria-live="polite">
-          {CHECKS.map((c) => (
-            <div key={c.key} className="flex items-center gap-2 py-0.5">
-              <Teken s={voortgang[c.key]} vaag={!voortgang[c.key]} />
-              <span style={{ color: voortgang[c.key] ? INK : INK_SOFT }}>{c.titel}</span>
+      {!resultaatZichtbaar && (
+        <div className="oc-kaartvlak">
+          <p className="oc-intro">
+            Raadpleegt tien openbare bronnen van de Vlaamse overheid voor dit perceel — overstroming, bestemming, rooilijn,
+            voorkooprecht, erfgoed, geluid, ontsluiting, Mobiscore, bodem en natuur — met themakaarten en luchtfoto's per jaar.
+          </p>
+          {zoekRij}
+          {!normCapakey(invoer) && invoer.trim() && !bezig && (
+            <p className="oc-klein" style={{ marginTop: 8 }}>Zonder CaPaKey zoekt de check het perceel op via het adres; een CaPaKey is betrouwbaarder.</p>
+          )}
+          {fout && <div className="oc-melding" data-s="aandacht" role="alert">{fout}</div>}
+          {res && !bezig && !hoort && (
+            <div className="oc-melding" data-s="aandacht">
+              {andereCapakey
+                ? <>Het bewaarde resultaat hoort bij perceel <strong>{p?.capakey}</strong>, niet bij de CaPaKey van dit pand (<strong>{normCapakey(d.capakey)}</strong>).</>
+                : <>Het bewaarde resultaat hoort bij een ander pand van dit dossier (perceel {p?.capakey}).</>}
+              {" "}Voer de check opnieuw uit — tot dan doet ze geen voorstellen en staat ze niet in het verslag.
             </div>
-          ))}
-        </div>
-      )}
-
-      {res && !bezig && !hoort && (
-        <div className="oc-melding text-sm mb-3" data-s="aandacht">
-          {andereCapakey
-            ? <>Het bewaarde resultaat hoort bij perceel <strong>{p?.capakey}</strong>, niet bij de CaPaKey van dit pand (<strong>{normCapakey(d.capakey)}</strong>).</>
-            : <>Het bewaarde resultaat hoort bij een ander pand van dit dossier (perceel {p?.capakey}).</>}
-          {" "}Voer de check opnieuw uit — tot dan doet ze geen voorstellen en staat ze niet in het verslag.
-        </div>
-      )}
-
-      {res && !bezig && hoort && p && (
-        <>
-          <div className="oc-blok text-sm mb-3">
-            <div>
-              <strong>Perceel {p.capakey}</strong>
-              {p.gemeente ? ` · ${p.gemeente}` : ""}
-              {afdelingNaam(p.afdeling) && afdelingNaam(p.afdeling) !== p.gemeente ? ` (afd. ${afdelingNaam(p.afdeling)})` : ""}
-              {p.oppervlakte ? ` · ± ${p.oppervlakte.toLocaleString("nl-BE")} m² (berekend)` : ""}
-            </div>
-            {p.adressen?.length > 0 && <div style={{ color: INK_SOFT }}>{p.adressen.join(" · ")}</div>}
-            <div className="text-xs" style={{ color: INK_SOFT }}>Uitgevoerd op {datumNL(res.uitgevoerdOp)}</div>
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {STATUS_VOLGORDE.filter((s) => res.telling?.[s]).map((s) => (
-                <span key={s} className="oc-chip" data-s={s}>{STATUS_INFO[s].teken} {res.telling[s]} {STATUS_INFO[s].label.toLowerCase()}</span>
+          )}
+          {bezig && (
+            <div className="oc-voortgang" aria-live="polite">
+              {CHECKS.map((c) => (
+                <div key={c.key} className="oc-voortgang-item">
+                  <Teken s={voortgang[c.key]} vaag={!voortgang[c.key]} klein />
+                  <span style={{ color: voortgang[c.key] ? INK : INK_SOFT }}>{c.titel}</span>
+                </div>
               ))}
             </div>
+          )}
+        </div>
+      )}
+
+      {resultaatZichtbaar && (
+        <>
+          {/* kopkaart: perceel, telling per status, acties */}
+          <div className="oc-kaartvlak oc-kop">
+            <div className="oc-kop-boven">
+              <div style={{ minWidth: 0 }}>
+                <div className="oc-label">Perceel</div>
+                <div className="oc-capakey">{p.capakey}</div>
+                <div className="oc-kop-meta">
+                  {[p.adressen?.[0] || p.zoekadres, [p.gemeente, afd && afd !== p.gemeente ? `afd. ${afd}` : ""].filter(Boolean).join(", "),
+                    p.oppervlakte ? `± ${p.oppervlakte.toLocaleString("nl-BE")} m² (berekend)` : ""].filter(Boolean).join(" · ")}
+                </div>
+              </div>
+              <div className="oc-kop-acties">
+                <button type="button" className="oc-knop-licht" onClick={uitvoeren}><RefreshCw size={13} /> Opnieuw uitvoeren</button>
+                <button type="button" className="oc-link" onClick={() => setZoekOpen((z) => !z)}>{zoekOpen ? "Sluiten" : "Ander perceel"}</button>
+              </div>
+            </div>
+            {toonZoek && <div style={{ marginTop: 12 }}>{zoekRij}{fout && <div className="oc-melding" data-s="aandacht" role="alert">{fout}</div>}</div>}
+            <div className="oc-tellers">
+              {STATUS_VOLGORDE.filter((s) => s !== STATUS.ONBEKEND || res.telling?.[s]).map((s) => (
+                <div key={s} className="oc-teller" data-s={s}>
+                  <span className="oc-teller-getal">{res.telling?.[s] || 0}</span>
+                  <span className="oc-teller-label">{STATUS_INFO[s].meervoud}</span>
+                </div>
+              ))}
+            </div>
+            <div className="oc-kop-voet">Geraadpleegd op {datumNL(res.uitgevoerdOp)}</div>
           </div>
 
-          {voorstellen.length > 0 && (
-            <div className="oc-voorstellen mb-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <div className="text-sm" style={{ fontWeight: 600, color: INK }}>Voorstellen voor de velden</div>
-                {open_.length > 1 && (
-                  <button type="button" className="text-xs underline" style={{ color: ACCENT, fontWeight: 600 }} onClick={() => neemOver(open_)}>
-                    Alle {open_.length} voorstellen overnemen
-                  </button>
+          {/* voorstellen voor de velden */}
+          {voorstellen.length > 0 && (openVoorstellen.length === 0 && !toonVoorstellen ? (
+            <div className="oc-kaartvlak oc-voorstellen-klaar">
+              <Check size={15} style={{ color: "var(--ok)" }} />
+              <span>Alle {voorstellen.length} voorstellen staan ingevuld in de velden.</span>
+              <button type="button" className="oc-link" onClick={() => setToonVoorstellen(true)}>Toon</button>
+            </div>
+          ) : (
+            <div className="oc-kaartvlak oc-voorstellen">
+              <div className="oc-vak-kop">
+                <div>
+                  <div className="oc-vak-titel">Voorstellen voor de velden</div>
+                  <div className="oc-klein">Uit de openbare gegevens — jij beslist wat je overneemt.</div>
+                </div>
+                {openVoorstellen.length > 1 && (
+                  <button type="button" className="oc-knop" onClick={() => neemOver(openVoorstellen)}>Alle {openVoorstellen.length} overnemen</button>
                 )}
               </div>
-              <div className="oc-voorstel-tabel">
+              <div className="oc-tabel" role="table">
+                <div className="oc-tabel-kop" role="row">
+                  <span role="columnheader">Veld</span><span role="columnheader">Nu</span><span role="columnheader">Voorstel</span><span role="columnheader" />
+                </div>
                 {voorstellen.map((v) => {
                   const klaar = voorstelToegepast(d, v);
                   const nu = String(d[v.veld] ?? "").trim();
+                  const toon = v.waarde === "Andere" && v.extra ? `Andere: ${v.extra.gewestplanAndere}` : v.veld === "mobiscore" ? `${v.waarde.replace(".", ",")}/10` : v.waarde;
                   return (
-                    <div key={v.veld} className="oc-voorstel-rij">
-                      <div className="text-xs" style={{ color: INK_SOFT }}>
-                        {v.label}{v.tab === "ligging" ? " (tabblad Ligging)" : ""}
-                      </div>
-                      <div className="text-sm" style={{ color: INK }}>
-                        <strong>{v.waarde === "Andere" && v.extra ? `Andere: ${v.extra.gewestplanAndere}` : v.veld === "mobiscore" ? `${v.waarde.replace(".", ",")}/10` : v.waarde}</strong>
-                        {v.toelichting && <span className="block text-xs" style={{ color: INK_SOFT }}>{v.toelichting}</span>}
-                      </div>
-                      <div className="oc-voorstel-actie">
-                        {klaar ? (
-                          <span className="inline-flex items-center gap-1 text-xs" style={{ color: "var(--ok)" }}><Check size={13} /> Ingevuld</span>
-                        ) : (
-                          <>
-                            <span className="text-xs" style={{ color: INK_SOFT }}>nu: {nu || "— kies —"}</span>
-                            <button type="button" className="oc-overnemen" onClick={() => neemOver([v])}>Overnemen</button>
-                          </>
-                        )}
-                      </div>
+                    <div key={v.veld} className="oc-tabel-rij" role="row">
+                      <span role="cell" className="oc-veld">{v.label}{v.tab === "ligging" && <span className="oc-klein"> · tabblad Ligging</span>}</span>
+                      <span role="cell" className="oc-nu">{nu ? (v.veld === "mobiscore" ? nu.replace(".", ",") : nu) : <em>niet gekozen</em>}</span>
+                      <span role="cell" className="oc-voorstel"><strong>{toon}</strong>{v.toelichting && <span className="oc-klein">{v.toelichting}</span>}</span>
+                      <span role="cell" className="oc-actie">
+                        {klaar
+                          ? <span className="oc-ingevuld"><Check size={13} /> Ingevuld</span>
+                          : <button type="button" className="oc-knop-licht" onClick={() => neemOver([v])}>Overnemen</button>}
+                      </span>
                     </div>
                   );
                 })}
               </div>
             </div>
-          )}
+          ))}
 
-          {RUBRIEKEN.map((r) => {
+          {/* tabbladen */}
+          <div className="oc-tabs" role="tablist" aria-label="Omgevingscheck">
+            {[["resultaten", "Resultaten", checks.length], ["kaarten", "Kaarten", kaarten.length], ["luchtfotos", "Luchtfoto's", lf?.fotos?.length || 0]]
+              .filter(([k, , n]) => k === "resultaten" || n > 0)
+              .map(([k, label, n]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} className="oc-tab" onClick={() => setTab(k)}>
+                  {label}<span className="oc-tab-n">{n}</span>
+                </button>
+              ))}
+          </div>
+
+          {tab === "resultaten" && RUBRIEKEN.map((r) => {
             const lijst = checks.filter((c) => c.rubriek === r);
             if (!lijst.length) return null;
             return (
-              <section key={r} className="mb-2">
+              <section key={r} className="oc-rubriekblok">
                 <h4 className="oc-rubriek">{r}</h4>
-                {lijst.map((c) => (
-                  <CheckKaart key={c.key} c={c} open={!!open[c.key]}
-                    onToggle={() => setOpen((o) => ({ ...o, [c.key]: !o[c.key] }))}
-                    onRapport={(aan) => zetInRapport(c.key, aan)} kaartProps={kaartPropsVoor(c.key)} />
-                ))}
+                <div className="oc-lijstvlak">
+                  {lijst.map((c) => (
+                    <CheckRij key={c.key} c={c} open={!!open[c.key]}
+                      onToggle={() => setOpen((o) => ({ ...o, [c.key]: !o[c.key] }))}
+                      onRapport={(aan) => zetInRapport(c.key, aan)} kaartProps={kaartPropsVoor(c.key)} />
+                  ))}
+                </div>
               </section>
             );
           })}
 
-          {kaarten.length > 0 && (
-            <section className="mb-2">
-              <h4 className="oc-rubriek">Kaarten</h4>
-              <p className="text-xs mb-2" style={{ color: INK_SOFT }}>
-                Per check de themakaart rond het perceel (rode lijn). Klik om te vergroten en de legende te zien.
+          {tab === "kaarten" && (
+            <section className="oc-rubriekblok">
+              <p className="oc-klein" style={{ marginBottom: 10 }}>
+                Per check de themakaart rond het perceel (rode lijn), over de luchtfoto en de kadastrale percelen. Klik om te vergroten met legende.
               </p>
-              <div className="oc-kaart-grid">
-                {kaarten.map((k) => {
+              {RUBRIEKEN.map((r) => {
+                const vanRubriek = kaarten.filter((k) => checks.find((x) => x.key === k.key)?.rubriek === r);
+                if (!vanRubriek.length) return null;
+                return (
+                  <div key={r} className="oc-kaart-groep">
+                    <h4 className="oc-rubriek">{r}</h4>
+                    <div className="oc-kaart-grid">
+                {vanRubriek.map((k) => {
                   const c = checks.find((x) => x.key === k.key);
+                  const geladen = !!(geladenLagen[k.key] && geladenLagen[k.key].length);
                   return (
                     <figure key={k.key} className="oc-kaart-tegel">
                       <button type="button" className="oc-tk-knop" onClick={() => setVergroot(k.key)} title={`${c.titel} — klik om te vergroten`}>
-                        <ThemaKaartBeeld kaart={k} onGeladen={kaartIsGeladen} klein />
+                        <ThemaKaartBeeld kaart={k} onGeladen={laagIsGeladen} />
                       </button>
-                      <figcaption className="flex items-start gap-1.5 mt-1">
-                        <Teken s={c.status} />
-                        <span className="text-xs" style={{ color: INK, minWidth: 0 }}>
-                          <span className="block" style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{c.titel}</span>
-                          {kaartGeladen[k.key] && (
-                            <label className="oc-vink" style={{ padding: 0 }}>
-                              <input type="checkbox" checked={kaartInRapport(res, k.key)} onChange={(e) => zetKaartInRapport(k.key, e.target.checked)} />
-                              <span>In rapport</span>
-                            </label>
-                          )}
-                        </span>
+                      <figcaption>
+                        <div className="oc-tegel-titel"><Teken s={c.status} klein /><span>{c.titel}</span></div>
+                        <div className="oc-klein oc-tegel-lagen">{k.lagen.map((l) => l.titel).join(" · ")}</div>
+                        <Schakelaar aan={kaartInRapport(res, k.key)} uit={!geladen} onWissel={(aan) => zetKaartInRapport(k.key, aan)}
+                          label={geladen ? "In rapport" : "Kaart laden…"} />
                       </figcaption>
                     </figure>
                   );
                 })}
-              </div>
+                    </div>
+                  </div>
+                );
+              })}
             </section>
           )}
 
-          {fotos.length > 0 && (
-            <section className="mb-2">
-              <h4 className="oc-rubriek">Luchtfoto's per jaar</h4>
-              <p className="text-xs mb-2" style={{ color: INK_SOFT }}>
-                Handig om te zien wanneer bijgebouwen, een veranda of verhardingen verschenen. Rode lijn: perceelgrens.
-              </p>
+          {tab === "luchtfotos" && fotos.length > 0 && (
+            <section className="oc-rubriekblok">
+              <div className="oc-vak-kop" style={{ marginBottom: 10 }}>
+                <p className="oc-klein">Winteropnames per jaar: zie wanneer bijgebouwen, een veranda of verhardingen verschenen. Rode lijn: perceelgrens.</p>
+                <Schakelaar aan={res.luchtfotoInRapport !== false} onWissel={(aan) => set("omgevingscheck")({ ...res, luchtfotoInRapport: aan })}
+                  label={`Recentste (${lf.fotos[lf.fotos.length - 1].jaar}) in rapport`} />
+              </div>
               <div className="oc-foto-grid">
                 {fotos.map((f) => <Luchtfoto key={f.laag} foto={f} lf={lf} onClick={() => setFotoIndex(lf.fotos.indexOf(f))} />)}
               </div>
-              <div className="flex flex-wrap items-center mt-2" style={{ columnGap: 20, rowGap: 6 }}>
-                {lf.fotos.length > 6 && (
-                  <button type="button" className="text-xs underline" style={{ color: ACCENT }} onClick={() => setAlleFotos((a) => !a)}>
-                    {alleFotos ? "Toon enkel de laatste jaren" : `Toon alle jaren (${lf.fotos[0].jaar}–${lf.fotos[lf.fotos.length - 1].jaar})`}
-                  </button>
-                )}
-                <label className="oc-vink" style={{ padding: 0 }}>
-                  <input type="checkbox" checked={res.luchtfotoInRapport !== false}
-                    onChange={(e) => set("omgevingscheck")({ ...res, luchtfotoInRapport: e.target.checked })} />
-                  <span>Recentste luchtfoto ({lf.fotos[lf.fotos.length - 1].jaar}) in het rapport</span>
-                </label>
-              </div>
+              {lf.fotos.length > 8 && (
+                <button type="button" className="oc-link" style={{ marginTop: 10 }} onClick={() => setAlleFotos((a) => !a)}>
+                  {alleFotos ? "Toon enkel de laatste jaren" : `Toon alle jaren (${lf.fotos[0].jaar}–${lf.fotos[lf.fotos.length - 1].jaar})`}
+                </button>
+              )}
             </section>
           )}
 
-          <p className="text-xs mt-2" style={{ color: INK_SOFT }}>
-            Bronnen geraadpleegd op {datumNL(res.uitgevoerdOp)}. Deze gegevens komen uit openbare databanken en vervangen de
-            vastgoedinlichtingen, het bodemattest, het EPC en andere verplichte attesten niet.
+          <p className="oc-voorbehoud">
+            <Info size={13} aria-hidden="true" />
+            <span>Bronnen geraadpleegd op {datumNL(res.uitgevoerdOp)}. Deze gegevens komen uit openbare databanken en vervangen de
+            vastgoedinlichtingen, het bodemattest, het EPC en andere verplichte attesten niet.</span>
           </p>
         </>
       )}
