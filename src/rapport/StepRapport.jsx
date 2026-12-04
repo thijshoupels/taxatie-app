@@ -14,6 +14,7 @@ import { supabase, haalSessieToken } from "../data/supabase.js";
 import { uploadFotoVoorPdf } from "../data/ai.js";
 import { laadRapportLettertypeCss } from "./lettertypes.js";
 import { buildPrintHtml, zonderPaginaMerkers } from "./bouwers.js";
+import { zetGroteAfbeeldingenOpOpslag, PDF_GRENS } from "./pdfOmvang.js";
 // valideerDossier blijft (voorlopig) in App.jsx staan — een bewuste, in ES-modules onschuldige
 // circulaire import (valideerDossier is een gehesen function declaration).
 import { valideerDossier } from "../App.jsx";
@@ -75,23 +76,14 @@ export function StepRapport({ d, calc, huisstijl }) {
       // die grens, wat /api/generate-pdf laat falen met status 413
       // (FUNCTION_PAYLOAD_TOO_LARGE). Ruime marge (3,5MB) t.o.v. de 4,5MB-limiet voor de
       // JSON-overhead (adres/huisstijl-velden) en de rest van de HTML.
-      if (htmlVolledig.length > 3.5 * 1024 * 1024) {
-        const fotosMetBase64 = (d.fotos || []).filter((f) => f.base64);
-        const geuploadeFotos = await Promise.all(
-          fotosMetBase64.map(async (f) => ({ id: f.id, ...(await uploadFotoVoorPdf(f, d.id)) }))
-        );
-        tijdelijkeFotoPaden = geuploadeFotos.map((g) => g.pad);
-        const urlPerFotoId = new Map(geuploadeFotos.map((g) => [g.id, g.url]));
-        let dVoorServer = {
-          ...d,
-          fotos: d.fotos.map((f) => (urlPerFotoId.has(f.id) ? { ...f, base64: urlPerFotoId.get(f.id) } : f)),
-        };
-        if (d.voorpaginaFoto?.base64) {
-          const geuploadeVoorpagina = await uploadFotoVoorPdf(d.voorpaginaFoto, d.id);
-          tijdelijkeFotoPaden.push(geuploadeVoorpagina.pad);
-          dVoorServer = { ...dVoorServer, voorpaginaFoto: { ...d.voorpaginaFoto, base64: geuploadeVoorpagina.url } };
-        }
-        htmlVoorServer = buildPrintHtml(dVoorServer, calc, hs, { lettertypeCss });
+      // Te groot? Dan gaan de grootste ingebedde afbeeldingen (foto's van élk pand, voorbladfoto's,
+      // …) tijdelijk naar Storage en verwijst de HTML naar een ondertekende link — zie
+      // rapport/pdfOmvang.js. Vroeger enkel de foto's van het hoofdpand (status 413 bij meerdere
+      // panden met veel foto's).
+      if (htmlVolledig.length > PDF_GRENS) {
+        const verkleind = await zetGroteAfbeeldingenOpOpslag(htmlVolledig, (dataUrl) => uploadFotoVoorPdf({ base64: dataUrl }, d.id));
+        tijdelijkeFotoPaden = verkleind.paden;
+        htmlVoorServer = verkleind.html;
       }
 
       // echte, rechtstreekse PDF-omzetting op de server — garandeert 100% dezelfde lay-out
