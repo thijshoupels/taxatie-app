@@ -188,7 +188,7 @@ describe("startscherm en volgorde", () => {
   });
   it("de wizard toont het startscherm enkel bij een nieuw dossier, en Type staat vóór Ligging", () => {
     const wiz = lees("schermen/DossierWizard.jsx");
-    expect(wiz).toContain("const [toonStart, setToonStart] = useState(!!nieuw);");
+    expect(wiz).toContain("const [toonStart, setToonStart] = useState(() => startTonen(nieuw, initialDossier));");
     const app = lees("App.jsx");
     expect(app).toContain("nieuw={activeDossier.id === nieuwDossierId}");
     expect(app).toContain("setNieuwDossierId(nieuwDossier.id);");

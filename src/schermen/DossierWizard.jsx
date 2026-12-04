@@ -27,7 +27,7 @@ import { KwaliteitsBadge, KwaliteitsPaneel } from "../ui/Kwaliteit.jsx";
 import { berekenKwaliteit } from "../domein/kwaliteit.js";
 import { voortgangPerTab, voortgangTekst } from "../domein/voortgang.js";
 import { WeergaveProvider, WeergaveSchakelaar } from "../ui/Weergave.jsx";
-import { StartScherm } from "./StartScherm.jsx";
+import { StartScherm, startTonen } from "./StartScherm.jsx";
 import { magAiConclusie } from "../data/aiConclusie.js";
 import { naStatusWissel } from "../domein/status.js";
 import { valideerDossier } from "../App.jsx";
@@ -175,11 +175,11 @@ function StepPanden({ d, veiligePandIndex, setActievePandIndex, addPand, removeP
 // enkel een gewoon object met veldwaarden telt als "vooraf ingevuld" — geen React-klik-event
 const alsVooraf = (x) => (x && typeof x === "object" && !Array.isArray(x) && !("nativeEvent" in x) && !("target" in x) ? x : {});
 
-export function DossierWizard({ initialDossier, onBack, onSave, huisstijl, user, onBewaarVoorkeuren, nieuw = false }) {
+export function DossierWizard({ initialDossier, onBack, onSave, huisstijl, user, onBewaarVoorkeuren, nieuw = false, onStartAfgerond }) {
   const [d, setD] = useState(initialDossier);
   const [step, setStep] = useState(0);
   // een nieuw dossier opent met het startscherm (vastgoedtype, adres, reden) — zie StartScherm.jsx
-  const [toonStart, setToonStart] = useState(!!nieuw);
+  const [toonStart, setToonStart] = useState(() => startTonen(nieuw, initialDossier));
   const calc = useCalc(d);
   // opslagstatus, zichtbaar gemaakt zodat een mislukte opslag (bv. door een te grote bijlage of
   // een netwerkprobleem) niet langer stilzwijgend verdwijnt — voorheen zag de gebruiker dit
@@ -1061,7 +1061,7 @@ export function DossierWizard({ initialDossier, onBack, onSave, huisstijl, user,
             scrollvak-in-een-scrollvak is daar onwerkbaar */}
         <div ref={inhoudRef} className="report-scroll-area wizard-inhoud flex-1 px-4 md:px-8 py-5 md:py-6 overflow-visible md:overflow-auto md:max-h-[700px]">
           {toonStart ? (
-            <StartScherm d={d} set={set} onStart={() => { setToonStart(false); setStep(0); }} onOverslaan={() => setToonStart(false)} />
+            <StartScherm d={d} set={set} onStart={() => { setToonStart(false); setStep(0); if (onStartAfgerond) onStartAfgerond(); }} onOverslaan={() => { setToonStart(false); if (onStartAfgerond) onStartAfgerond(); }} />
           ) : (<>
           {/* waar sta je: stap x van n, en wat er op dit tabblad nog open staat */}
           <div className="stap-teller no-print flex flex-wrap items-center text-xs mb-4" style={{ color: INK_SOFT, columnGap: 6 }}>

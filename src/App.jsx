@@ -425,6 +425,7 @@ export default function AppRoot() {
     logDossierEvent(nieuwDossier.id, session.id, "aangemaakt");
   };
   const handleOpen = async (id) => {
+    setNieuwDossierId(null);
     const dossier = await loadDossier(id);
     // samenvoegen met initialData: zo krijgen velden die na het opslaan van dit dossier zijn
     // toegevoegd (zoals extraRuimtes) altijd een geldige standaardwaarde in plaats van undefined
@@ -488,7 +489,9 @@ export default function AppRoot() {
     }
     return res;
   };
-  const handleBackToDashboard = () => { setView("dashboard"); setActiveDossier(null); };
+  // "nieuw" geldt enkel voor de eerste opening na handleNew: wie terugkeert naar het overzicht en
+  // het dossier later opnieuw opent, krijgt nooit nog het startscherm (zie startTonen in StartScherm.jsx)
+  const handleBackToDashboard = () => { setView("dashboard"); setActiveDossier(null); setNieuwDossierId(null); };
   const handleSave = (dossier) => saveDossier(dossier, index, setIndex);
   const handleOpenAccount = () => setView("account");
   // slaat "Mijn account" op in profielen én werkt meteen de lopende sessie bij, zodat een
@@ -533,7 +536,7 @@ export default function AppRoot() {
   if (view === "wizard" && activeDossier) {
     // huisstijl van het GEOPENDE dossier (bepaald in handleOpen/handleNew op basis van de
     // eigenaar) — valt terug op de eigen huisstijl zolang die nog niet gezet is
-    return <Suspense fallback={laadScherm}><DossierWizard initialDossier={activeDossier} nieuw={activeDossier.id === nieuwDossierId} onBack={handleBackToDashboard} onSave={handleSave} huisstijl={activeHuisstijl || huisstijl} user={session} onBewaarVoorkeuren={handleBewaarVoorkeuren} /></Suspense>;
+    return <Suspense fallback={laadScherm}><DossierWizard initialDossier={activeDossier} nieuw={activeDossier.id === nieuwDossierId} onStartAfgerond={() => setNieuwDossierId(null)} onBack={handleBackToDashboard} onSave={handleSave} huisstijl={activeHuisstijl || huisstijl} user={session} onBewaarVoorkeuren={handleBewaarVoorkeuren} /></Suspense>;
   }
   if (view === "account") {
     return <Suspense fallback={laadScherm}><AccountScherm user={session} onSave={handleSaveAccount} onBack={handleBackToDashboard} onBewaarVoorkeuren={handleBewaarVoorkeuren} /></Suspense>;

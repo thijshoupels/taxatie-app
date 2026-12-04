@@ -17,6 +17,15 @@ export function startKlaar(d) {
   return !!(adresOk && String(d.reden || "").trim());
 }
 
+// Wanneer het startscherm verschijnt: enkel bij het openen van een net aangemaakt dossier dat nog
+// geen basis heeft. Vroeger volstond "net aangemaakt in deze sessie": wie zo'n dossier afwerkte,
+// terugging naar het overzicht en het opnieuw opende (bv. om het verslag te downloaden), kreeg
+// opnieuw het startscherm met alle tabbladen grijs (melding Céleste, december 2026). Een dossier
+// met adres en reden, of dat al afgewerkt is, opent dus nooit meer met het startscherm.
+export function startTonen(nieuw, d) {
+  return !!nieuw && !!d && d.status !== "afgewerkt" && !startKlaar(d);
+}
+
 export function StartScherm({ d, set, onStart, onOverslaan }) {
   const grond = isGrond(d);
   const klaar = startKlaar(d);
